@@ -49,7 +49,7 @@ struct BurnModeCard: View {
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.4))
                 if let onOpen {
-                    DetailArrow(action: onOpen)
+                    DetailArrow(action: onOpen, label: "Open metabolic state details")
                 }
             }
 

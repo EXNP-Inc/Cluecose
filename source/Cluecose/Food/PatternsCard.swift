@@ -27,7 +27,7 @@ struct PatternsCard: View {
                     .foregroundStyle(.white)
                 Spacer()
                 if let onOpen {
-                    DetailArrow(action: onOpen)
+                    DetailArrow(action: onOpen, label: "Open learn details")
                 }
             }
 

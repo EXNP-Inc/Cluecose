@@ -71,6 +71,23 @@ targets:
         SWIFT_OPTIMIZATION_LEVEL: "-Onone"
         IPHONEOS_DEPLOYMENT_TARGET: "26.0"
 
+  # UI tests: open each per-card detail sheet (via the -cluecose.cardDetailTest
+  # launch-argument hook) and assert its title + honesty footer render. Runs on
+  # the simulator with demo mode (ON by default there), so no sensor is needed.
+  CluecoseUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - source/CluecoseUITests
+    dependencies:
+      - target: Cluecose
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dsikic.cluecose.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+        IPHONEOS_DEPLOYMENT_TARGET: "26.0"
+
   # Live Activity extension: renders the glucose Dynamic Island + Lock Screen
   # activity. The phone app owns the activities (ActivityKit); the paired
   # Apple Watch inherits them automatically.
@@ -133,6 +150,16 @@ schemes:
       config: Debug
       targets:
         - CluecoseTests
+  # UI suite kept in its own scheme so the fast unit run (scheme Cluecose)
+  # stays fast. Explicit:  xcodebuild test -scheme CluecoseUITests
+  CluecoseUITests:
+    build:
+      targets:
+        Cluecose: all
+    test:
+      config: Debug
+      targets:
+        - CluecoseUITests
   CluecoseWatch:
     build:
       targets:

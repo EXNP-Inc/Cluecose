@@ -128,7 +128,7 @@ struct FoodLogCard: View {
                     .disabled(!model.canStepForward)
             }
             if let onOpen {
-                DetailArrow(action: onOpen)
+                DetailArrow(action: onOpen, label: "Open food details")
             }
         }
     }

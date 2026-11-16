@@ -66,9 +66,11 @@ enum CardKind: String, Identifiable {
 // MARK: - Shared detail arrow (top-right of every card header)
 
 /// The 22×22 circular chevron placed at the top-right of each home card.
-/// Opens that card's detail sheet.
+/// Opens that card's detail sheet. `label` names the target for VoiceOver
+/// (and UI tests) since the visual affordance is just a chevron.
 struct DetailArrow: View {
     var action: () -> Void
+    var label: String = "Open details"
     var body: some View {
         Button(action: action) {
             Image(systemName: "chevron.right")
@@ -78,6 +80,7 @@ struct DetailArrow: View {
                 .background(.white.opacity(0.10), in: Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(label)
     }
 }
 

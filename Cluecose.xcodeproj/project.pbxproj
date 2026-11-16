@@ -41,6 +41,7 @@
 		CA5A0C5C04248121D4F3C82B /* FoodDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798CB8D1A79C6BA277655E61 /* FoodDetailView.swift */; };
 		CAD501F24165437369D3029A /* CardDetailSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17774124AD88128C922418B6 /* CardDetailSheets.swift */; };
 		CFED26E84B07EF19109724A6 /* FoodLogSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99AF97CD9782C76CCBE4021F /* FoodLogSheet.swift */; };
+		D35D7CC758514D567790E163 /* CardDetailSheetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */; };
 		DD0E271DC52C4C11EC5C835B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3BF1239158269AED92F6EAC /* ContentView.swift */; };
 		DDE2897FA15BF4787CDB8886 /* GlucoseModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A8FC2FF578D2EE2298384A /* GlucoseModel.swift */; };
 		E4E44AC11696D65B1A419DDB /* CluecoseGlucoseAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 241FAD24336A5BC500F3B5E9 /* CluecoseGlucoseAttributes.swift */; };
@@ -62,6 +63,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 6844DC65C0A7F2E8FEB888D4;
 			remoteInfo = CluecoseWatch;
+		};
+		304DFFFB7295600D8CDC4842 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 6AC885B8CF4328D1817E391C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 0D0DCC1BDC4AFB2E7A27F6AB;
+			remoteInfo = Cluecose;
 		};
 		37E04FDFDFCAC210A14BEAC3 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -111,6 +119,7 @@
 		4C41B6BDABE93AAE27D8B1F7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5007C4CBB944FEADA9D5FDEE /* CluecoseWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseWatchApp.swift; sourceTree = "<group>"; };
 		6162FACBECE72ECFC54C1421 /* CluecoseLiveActivityApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseLiveActivityApp.swift; sourceTree = "<group>"; };
+		72802279501D3E74CE8EE411 /* CluecoseUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CluecoseUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		798CB8D1A79C6BA277655E61 /* FoodDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodDetailView.swift; sourceTree = "<group>"; };
 		80024285B51C2C1F2BA4C1A3 /* FoodLLMClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodLLMClient.swift; sourceTree = "<group>"; };
 		81DA60BF7D969B7E8882BED6 /* WatchPusher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchPusher.swift; sourceTree = "<group>"; };
@@ -129,6 +138,7 @@
 		B81078192E4FF4022C22B23D /* ChartsKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartsKit.swift; sourceTree = "<group>"; };
 		BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = FoodLLMKey.json; sourceTree = "<group>"; };
 		C0479789E25D323F5D985660 /* NutritionSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionSleep.swift; sourceTree = "<group>"; };
+		C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailSheetUITests.swift; sourceTree = "<group>"; };
 		C3048089BA4A05883A5A97D5 /* CluecoseTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseTheme.swift; sourceTree = "<group>"; };
 		C89B7C1E6D5849FF05BED667 /* CluecoseCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = CluecoseCore; path = CluecoseCore; sourceTree = SOURCE_ROOT; };
 		C9597F3EC2AD77C5EB17B9D8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -212,12 +222,21 @@
 			path = LiveActivity;
 			sourceTree = "<group>";
 		};
+		85E0147D7171BA141372044B /* CluecoseUITests */ = {
+			isa = PBXGroup;
+			children = (
+				C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */,
+			);
+			path = CluecoseUITests;
+			sourceTree = "<group>";
+		};
 		99D6238A609F5B87F86DDCAB /* source */ = {
 			isa = PBXGroup;
 			children = (
 				C1DA7BC4772D3DFC953752C6 /* Cluecose */,
 				BCEE62E21F9F8297B49FA6EC /* CluecoseLiveActivity */,
 				C952B1E911A6EEFE173CC35B /* CluecoseTests */,
+				85E0147D7171BA141372044B /* CluecoseUITests */,
 				D51F9197F10EC2441DBE49E8 /* CluecoseWatch */,
 				E104AACEFAAC2472386E0CB9 /* CluecoseWatchExtension */,
 				2E1A448090C3C19E448F1E55 /* LiveActivityShared */,
@@ -231,6 +250,7 @@
 				A6135F46B1599F021CB5C98A /* Cluecose.app */,
 				94F61C085D5C95FB156D5E38 /* CluecoseLiveActivity.appex */,
 				B6B83EBAE435BB9A1726B414 /* CluecoseTests.xctest */,
+				72802279501D3E74CE8EE411 /* CluecoseUITests.xctest */,
 				D35DC6762C635BB7449FA41D /* CluecoseWatch.app */,
 			);
 			name = Products;
@@ -413,6 +433,24 @@
 			productReference = D35DC6762C635BB7449FA41D /* CluecoseWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
+		86CBF28EED43B9B7952A1722 /* CluecoseUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A34C01544294ED04118516D1 /* Build configuration list for PBXNativeTarget "CluecoseUITests" */;
+			buildPhases = (
+				A1B7EE9C76EA1A24DD36387F /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				3E00B929AD03AD52EAD0ACFA /* PBXTargetDependency */,
+			);
+			name = CluecoseUITests;
+			packageProductDependencies = (
+			);
+			productName = CluecoseUITests;
+			productReference = 72802279501D3E74CE8EE411 /* CluecoseUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 		C6AFCC687FD993E27DC14154 /* CluecoseTests */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 15F9215FCAA87A629683E16E /* Build configuration list for PBXNativeTarget "CluecoseTests" */;
@@ -454,6 +492,11 @@
 						DevelopmentTeam = Q53D65KB4X;
 						ProvisioningStyle = Automatic;
 					};
+					86CBF28EED43B9B7952A1722 = {
+						DevelopmentTeam = Q53D65KB4X;
+						ProvisioningStyle = Automatic;
+						TestTargetID = 0D0DCC1BDC4AFB2E7A27F6AB;
+					};
 					C6AFCC687FD993E27DC14154 = {
 						DevelopmentTeam = Q53D65KB4X;
 						ProvisioningStyle = Automatic;
@@ -480,6 +523,7 @@
 			targets = (
 				0D0DCC1BDC4AFB2E7A27F6AB /* Cluecose */,
 				C6AFCC687FD993E27DC14154 /* CluecoseTests */,
+				86CBF28EED43B9B7952A1722 /* CluecoseUITests */,
 				462FEFD14AE089229BA3AD97 /* CluecoseLiveActivity */,
 				6844DC65C0A7F2E8FEB888D4 /* CluecoseWatch */,
 			);
@@ -544,6 +588,14 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A1B7EE9C76EA1A24DD36387F /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				D35D7CC758514D567790E163 /* CardDetailSheetUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		B7F5026FB73561F23DF092BC /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -574,6 +626,11 @@
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
+		3E00B929AD03AD52EAD0ACFA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 0D0DCC1BDC4AFB2E7A27F6AB /* Cluecose */;
+			targetProxy = 304DFFFB7295600D8CDC4842 /* PBXContainerItemProxy */;
+		};
 		723A31493014424F168A9532 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
 			target = 462FEFD14AE089229BA3AD97 /* CluecoseLiveActivity */;
@@ -716,6 +773,25 @@
 			};
 			name = Release;
 		};
+		5E0F8B8494D25CD0436365D8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dsikic.cluecose.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Cluecose;
+			};
+			name = Debug;
+		};
 		7AA11960819DC0A101024C96 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
@@ -731,6 +807,25 @@
 				SKIP_INSTALL = YES;
 				TARGETED_DEVICE_FAMILY = 4;
 				WATCHOS_DEPLOYMENT_TARGET = 26.0;
+			};
+			name = Release;
+		};
+		8BE6CB7DF87B914A8A15D5F0 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.dsikic.cluecose.uitests;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Cluecose;
 			};
 			name = Release;
 		};
@@ -908,6 +1003,15 @@
 			buildConfigurations = (
 				F8FC8A6C03743CE06AD22A4E /* Debug */,
 				7AA11960819DC0A101024C96 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A34C01544294ED04118516D1 /* Build configuration list for PBXNativeTarget "CluecoseUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5E0F8B8494D25CD0436365D8 /* Debug */,
+				8BE6CB7DF87B914A8A15D5F0 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;

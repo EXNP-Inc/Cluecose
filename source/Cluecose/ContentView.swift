@@ -90,6 +90,33 @@ struct ContentView: View {
         .sheet(item: $detailCard) { kind in
             CardDetailSheet(kind: kind, glucose: model, food: model.foodLog)
         }
+        .onAppear(perform: applyCardDetailTestHook)
+    }
+
+    /// UI-test hook: launch the app with
+    /// `-cluecose.cardDetailTest <kind>` (or `-cluecose.cardDetailTest=<kind>`)
+    /// to open that card's detail sheet automatically. A no-op in normal use —
+    /// the argument is never set outside the XCUITest runner.
+    private func applyCardDetailTestHook() {
+        // The hook is passed as `-cluecose.cardDetailTest <kind>` (space) or
+        // `-cluecose.cardDetailTest=<kind>` (equals); the key carries the dash.
+        let key = "-cluecose.cardDetailTest"
+        let args = ProcessInfo.processInfo.arguments
+        var raw: String?
+        if let i = args.firstIndex(of: key), i + 1 < args.count {
+            raw = args[i + 1]
+        } else if let i = args.firstIndex(where: { $0.hasPrefix(key + "=") }) {
+            raw = String(args[i].dropFirst(key.count + 1))
+        }
+        guard let raw, let kind = CardKind(rawValue: raw) else { return }
+        clog("TESTHOOK: opening card detail sheet for \(kind.rawValue)")
+        Task { @MainActor in
+            // Give the demo series a beat to land (start() runs in .task) so
+            // the cards — and the sheet's data — are present by the time we
+            // present.
+            try? await Task.sleep(for: .seconds(2))
+            detailCard = kind
+        }
     }
 
     /// The reading to put on the hero card. `model.latest` alone is not safe
@@ -306,7 +333,7 @@ struct ContentView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(.white.opacity(0.12), in: Capsule())
-                DetailArrow { detailCard = .hero }
+                DetailArrow(label: "Open today details") { detailCard = .hero }
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -378,7 +405,7 @@ struct ContentView: View {
             stat("In range", String(format: "%.0f%%", stats.inRangePct), "checkmark.seal.fill",
                  Color(red: 0.30, green: 0.92, blue: 0.60))
             divider
-            DetailArrow { detailCard = .stats24h }
+            DetailArrow(label: "Open 24 hour details") { detailCard = .stats24h }
                 .frame(width: 40)
         }
         .frame(height: 92)
@@ -424,7 +451,7 @@ struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.5))
                 }
-                DetailArrow { detailCard = .history }
+                DetailArrow(label: "Open glucose history details") { detailCard = .history }
             }
             chart
                 .frame(height: 190)
