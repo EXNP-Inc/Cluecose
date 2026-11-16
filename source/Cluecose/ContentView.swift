@@ -421,7 +421,11 @@ struct ContentView: View {
 
     @ViewBuilder
     private var chart: some View {
+        // `allSamples` now spans 7 days (for the analytics detail charts);
+        // this card is explicitly "Last 24 hours", so narrow to that window.
+        let now = Date()
         let samples = model.allSamples
+            .filter { now.timeIntervalSince($0.date) <= 24 * 60 * 60 }
         let stats = model.stats24h
         let lo: Double = max(0, min(60, stats.min) - 5)
         let hi: Double = max(200, stats.max) + 5

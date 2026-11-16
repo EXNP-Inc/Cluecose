@@ -563,9 +563,13 @@ final class GlucoseModel: ObservableObject {
     }
 
     /// Pull glucose from the Health app (other sources: manual entries,
-    /// older CGMs), deduped against the direct-BLE samples.
+    /// older CGMs), deduped against the direct-BLE samples. The window is
+    /// 7 days (not the 48 h the direct link keeps in memory) so the
+    /// analytics surfaces — daily trends, the 7-day metric charts, the
+    /// hour-of-day heatmap — have a full week of history to work with even
+    /// when only the last 48 h were streamed over BLE.
     func refreshExternal() async {
-        let external = await healthKit.readRecentSamples(window: LibreDirectReader.window)
+        let external = await healthKit.readRecentSamples(window: 7 * 24 * 60 * 60)
         let directKeys = Set(samples.map { Self.round($0.date) })
         externalSamples = external.filter { !directKeys.contains(Self.round($0.date)) }
         recomputeAll()
