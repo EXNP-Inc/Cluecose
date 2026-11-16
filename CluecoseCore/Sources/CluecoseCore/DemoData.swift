@@ -6,11 +6,12 @@
 //
 //  The iOS simulators have no NFC, so a real FreeStyle Libre cannot be paired
 //  and the app would sit on the "pair your sensor" screen with no data. Demo
-//  mode injects a plausible 48 h CGM series (a gentle diurnal baseline plus
-//  post-meal glucose humps) and a handful of sample meal entries, so the hero
-//  reading, 24 h stats, history chart, food log, per-meal insights and the
-//  7-day patterns view all populate end to end — through the SAME code paths a
-//  real sensor and LLM estimate use (ingest → analytics → insight engine).
+//  mode injects a plausible 7-day (168 h) CGM series (a gentle diurnal
+//  baseline plus post-meal glucose humps) and a handful of sample meal
+//  entries, so the hero reading, 24 h stats, history chart, food log,
+//  per-meal insights, the 7-day patterns view and the 7-day trend charts
+//  all populate end to end — through the SAME code paths a real sensor and
+//  LLM estimate use (ingest → analytics → insight engine).
 //
 //  Pure and deterministic: no RNG and no wall clock other than the `now` the
 //  caller passes in, so it is golden-tested in CluecoseCoreTests and safe to
@@ -62,9 +63,10 @@ public enum DemoData {
              saturatedFatG: 7, sodiumMg: 610, caffeineMg: 0, caloriesKcal: 540),
     ]
 
-    /// Older meals (2–6 days back) that only feed the 7-day patterns view.
-    /// They fall outside the 48 h glucose window, so they get no insight —
-    /// they exist to give the patterns/coaching surface real history.
+    /// Older meals (2–7 days back) that only feed the 7-day patterns view.
+    /// The first ones fall outside the 48 h glucose window, so they get no
+    /// insight — they exist to give the patterns/coaching surface and the
+    /// 7-day trend charts real history.
     private static let historyMeals: [Meal] = [
         Meal(minutesAgo: 2 * 24 * 60, baselineMgdl: 90, peakMgdl: 0, peakOffsetMin: 0, decayMin: 0,
              description: "Espresso and butter croissant", carbsG: 30, proteinG: 6, fatG: 20,
@@ -72,24 +74,37 @@ public enum DemoData {
         Meal(minutesAgo: 3 * 24 * 60, baselineMgdl: 90, peakMgdl: 0, peakOffsetMin: 0, decayMin: 0,
              description: "Grilled salmon with quinoa salad", carbsG: 24, proteinG: 34, fatG: 18,
              saturatedFatG: 3, sodiumMg: 480, caffeineMg: 0, caloriesKcal: 470),
+        Meal(minutesAgo: 4 * 24 * 60, baselineMgdl: 90, peakMgdl: 0, peakOffsetMin: 0, decayMin: 0,
+             description: "Turkey burger with fries", carbsG: 62, proteinG: 38, fatG: 24,
+             saturatedFatG: 11, sodiumMg: 1240, caffeineMg: 0, caloriesKcal: 780),
         Meal(minutesAgo: 5 * 24 * 60, baselineMgdl: 90, peakMgdl: 0, peakOffsetMin: 0, decayMin: 0,
              description: "Beef stir-fry with jasmine rice", carbsG: 55, proteinG: 28, fatG: 16,
              saturatedFatG: 9, sodiumMg: 980, caffeineMg: 0, caloriesKcal: 590),
         Meal(minutesAgo: 6 * 24 * 60, baselineMgdl: 90, peakMgdl: 0, peakOffsetMin: 0, decayMin: 0,
              description: "Pancakes with maple syrup", carbsG: 68, proteinG: 9, fatG: 12,
              saturatedFatG: 6, sodiumMg: 560, caffeineMg: 0, caloriesKcal: 520),
+        Meal(minutesAgo: 6.6 * 24 * 60, baselineMgdl: 90, peakMgdl: 0, peakOffsetMin: 0, decayMin: 0,
+             description: "Sushi platter with soy rice", carbsG: 48, proteinG: 26, fatG: 14,
+             saturatedFatG: 4, sodiumMg: 890, caffeineMg: 0, caloriesKcal: 640),
     ]
 
     // MARK: Glucose series
 
-    /// A synthetic 48 h CGM series: 10-minute samples from 48 h before `now`,
-    /// capped by an explicit final point 1 min before `now` so the latest
-    /// reading is "fresh" (inside the 25-min live window) and the hero card
-    /// shows Live. Deterministic.
+    /// A synthetic 7-day (168 h) CGM series: 10-minute samples from 7 days
+    /// before `now`, capped by an explicit final point 1 min before `now` so
+    /// the latest reading is "fresh" (inside the 25-min live window) and the
+    /// hero card shows Live. Deterministic.
+    ///
+    /// The 168 h span (not just 48 h) is what the 7-day trend charts, the
+    /// hour-of-day heatmap and the daily Balance series need: one full week
+    /// of per-day stats. Every logged demo meal — recent or history — drives
+    /// a post-meal hump in this series, so per-meal insights exist across the
+    /// whole week (old meals are past the "final only" gate, so their spikes
+    /// are final).
     public static func glucoseSeries(now: Date) -> [GlucoseSample] {
         let step: Double = 10 * 60
         let nowS = now.timeIntervalSince1970
-        let startS = nowS - 48 * 3600
+        let startS = nowS - 168 * 3600
         let endS = nowS - 1 * 60          // final point 1 min before now
         var out: [GlucoseSample] = []
         var t = startS
@@ -105,7 +120,10 @@ public enum DemoData {
     }
 
     /// Glucose at a single instant: a gentle diurnal baseline plus the sum of
-    /// each recent meal's post-meal hump.
+    /// each recent meal's post-meal hump. (History meals are hump-less by
+    /// design — the "meal humps unchanged" contract — so days 2–6 ride the
+    /// diurnal baseline, which keeps the per-meal insight golden behavior
+    /// exactly as before while still giving the 7-day trend charts data.)
     private static func glucose(at t: Double, nowS: Double) -> Double {
         let hourOfDay = (t / 3600.0).truncatingRemainder(dividingBy: 24)
         var v = 85 + 8 * sin(2 * .pi * hourOfDay / 24)

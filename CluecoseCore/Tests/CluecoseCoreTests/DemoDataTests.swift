@@ -20,13 +20,13 @@ final class DemoDataTests: XCTestCase {
         Date(timeIntervalSince1970: 1_750_000_000)
     }
 
-    /// A 48 h series has ~287 ten-minute samples, is non-empty, and its latest
-    /// sample is fresh (within the 25 min "live" window).
+    /// A 7-day (168 h) series has ~1,009 ten-minute samples, is non-empty,
+    /// and its latest sample is fresh (within the 25 min "live" window).
     func testSeriesIsFreshAndSized() {
         let t = now()
         let series = DemoData.glucoseSeries(now: t)
-        XCTAssertGreaterThanOrEqual(series.count, 250)
-        XCTAssertLessThanOrEqual(series.count, 300)
+        XCTAssertGreaterThanOrEqual(series.count, 1000)
+        XCTAssertLessThanOrEqual(series.count, 1020)
         // Sorted oldest -> newest.
         for i in 1..<series.count {
             XCTAssertLessThan(series[i - 1].date, series[i].date)
