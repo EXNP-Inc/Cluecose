@@ -264,6 +264,11 @@ final class GlucoseModel: ObservableObject {
             directReader.start()
         }
         refreshDerived()
+        // Midnight rollover: advance the food card past a day that has just
+        // ended (no-op unless the local day changed since the last start/
+        // foreground). `start()` runs on launch AND on every foreground, so
+        // the card picks up the new day the moment the user comes back.
+        foodLog.tickDayRollover()
         startHealthKit()
         // Kick the nutrition-sleep refresh once on launch (throttled in the
         // model; a no-op while HealthKit is unavailable/denied).

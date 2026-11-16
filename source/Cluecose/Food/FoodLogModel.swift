@@ -33,8 +33,16 @@ final class FoodLogModel: ObservableObject {
 
     /// All logged entries (insertion order = oldest -> newest).
     @Published var entries: [FoodEntry] = []
-    /// The day the food card is showing (default today).
-    @Published var selectedDay: Date = Date()
+    /// The day the food card is showing, normalized to the local start-of-day
+    /// (default today). Browsing past days keeps their history intact; the
+    /// midnight rollover only advances the card when it is showing the day
+    /// that just ended (see `tickDayRollover`).
+    @Published var selectedDay: Date
+    /// The most recent local day this instance has seen (midnight-rollover
+    /// detection). Starts at today; advanced by `tickDayRollover`. Internal
+    /// (not private) so app tests can simulate a suspended-across-midnight
+    /// state.
+    var lastSeenDay: Date
     /// True while an LLM estimate is in flight.
     @Published var isEstimating = Bool()
     /// Nutrition-sleep association lines (iOS only; empty when HealthKit is
@@ -61,6 +69,9 @@ final class FoodLogModel: ObservableObject {
         self.store = store
         self.llm = llm
         entries = store.all()
+        let today = Calendar.current.startOfDay(for: Date())
+        self.selectedDay = today
+        self.lastSeenDay = today
     }
 
     /// Wire up to the app model (call once after `GlucoseModel` is
@@ -76,6 +87,7 @@ final class FoodLogModel: ObservableObject {
                 guard let self else { return }
                 self.recomputeInsights(force: false)
             }
+        tickDayRollover()
         startRecomputeTimer()
     }
 
@@ -86,9 +98,77 @@ final class FoodLogModel: ObservableObject {
 
     // MARK: Derived
 
-    /// Totals for the day the card is showing.
-    var todayTotals: FoodTotals {
+    /// Local start-of-day for any date (the day's identity used everywhere in
+    /// the card + rollover logic). An instance method (no state) so call sites
+    /// can use plain `startOfDay` inside the model.
+    private func startOfDay(_ date: Date,
+                            calendar: Calendar = .current) -> Date {
+        calendar.startOfDay(for: date)
+    }
+
+    /// Totals for the day the card is currently showing (today, or a past
+    /// day the user stepped back to).
+    var selectedDayTotals: FoodTotals {
         FoodTotals.sum(store.entries(on: selectedDay))
+    }
+
+    /// Totals for TODAY specifically (the watch summary always reports the
+    /// current day, whatever day the card happens to be browsing).
+    var todayTotals: FoodTotals {
+        FoodTotals.sum(store.entries(on: startOfDay(Date())))
+    }
+
+    /// Whether the card can step forward (right arrow). False when the card
+    /// already shows today — no future days are browsable.
+    var canStepForward: Bool {
+        startOfDay(Date()) > selectedDay
+    }
+
+    /// Whether the card can step backward (left arrow). Browsing stops at the
+    /// oldest stored entry (30-day retention bounds the window).
+    var canStepBackward: Bool {
+        guard let oldest = entries.map({ startOfDay($0.date) }).min() else { return false }
+        return selectedDay > oldest
+    }
+
+    /// Move the card to the previous or next day (clamped: no future days,
+    /// no days before the oldest stored entry). `forward` = one day toward
+    /// today; `false` = one day into the past.
+    func stepDay(_ forward: Bool) {
+        let calendar = Calendar.current
+        let target: Date
+        if forward {
+            let today = startOfDay(Date())
+            let next = calendar.date(byAdding: .day, value: 1, to: selectedDay) ?? selectedDay
+            target = min(today, next)
+        } else {
+            let prev = calendar.date(byAdding: .day, value: -1, to: selectedDay) ?? selectedDay
+            guard let oldest = entries.map({ startOfDay($0.date) }).min() else { return }
+            target = max(oldest, prev)
+        }
+        selectedDay = target
+    }
+
+    /// Return the card to today (the "Back to today" pill).
+    func backToToday() {
+        selectedDay = startOfDay(Date())
+    }
+
+    /// Midnight rollover: when the local day advances past `lastSeenDay`,
+    /// advance the card — but ONLY if it was sitting on the day that just
+    /// ended. Browsing a past day across midnight is a deliberate user
+    /// choice and must survive the rollover. Call from `attach` (app start)
+    /// and from the app's foreground notifications.
+    func tickDayRollover(now: Date = Date()) {
+        let today = startOfDay(now)
+        guard today > lastSeenDay else { return }
+        // Advance the card ONLY if it was sitting on the day that just ended.
+        // A deliberately browsed past day (older than the day that ended)
+        // survives the rollover — the user is still looking at it.
+        if startOfDay(selectedDay) == lastSeenDay {
+            selectedDay = today
+        }
+        lastSeenDay = today
     }
 
     /// 7-day nutrition patterns (shared engine).

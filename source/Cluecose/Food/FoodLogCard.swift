@@ -50,6 +50,9 @@ struct FoodLogCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             header
+            if !Calendar.current.isDateInToday(model.selectedDay) {
+                backToTodayPill
+            }
             totals
             searchBox
             if model.dayEntries.isEmpty {
@@ -104,24 +107,68 @@ struct FoodLogCard: View {
     // MARK: Header
 
     private var header: some View {
-        HStack {
+        HStack(spacing: 10) {
             Label("Food", systemImage: "fork.knife")
                 .font(.system(size: 15, weight: .semibold, design: .rounded))
                 .foregroundStyle(.white)
             Spacer()
-            Text(model.selectedDay, format: .dateTime.weekday(.abbreviated).day())
-                .font(.caption)
-                .foregroundStyle(.white.opacity(0.5))
+            // Day stepper: browse past days (‹ ›), clamped to the stored
+            // history — no future days, and nothing before the oldest meal.
+            HStack(spacing: 6) {
+                dayStepButton("chevron.left") { model.stepDay(false) }
+                    .disabled(!model.canStepBackward)
+                Text(dayTitle)
+                    .font(.caption)
+                    .foregroundStyle(.white.opacity(0.7))
+                    .frame(minWidth: 74)
+                dayStepButton("chevron.right") { model.stepDay(true) }
+                    .disabled(!model.canStepForward)
+            }
         }
+    }
+
+    /// The day label: "Today" when on today, otherwise the date.
+    private var dayTitle: String {
+        if Calendar.current.isDateInToday(model.selectedDay) {
+            return "Today"
+        }
+        return model.selectedDay.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated))
+    }
+
+    private func dayStepButton(_ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.caption2.weight(.bold))
+                .foregroundStyle(.white.opacity(0.7))
+                .frame(width: 22, height: 22)
+                .background(.white.opacity(0.08), in: Circle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// The "Back to today" pill, shown only while browsing a past day.
+    private var backToTodayPill: some View {
+        Button {
+            withAnimation(.snappy) { model.backToToday() }
+        } label: {
+            Label("Back to today", systemImage: "arrow.uturn.backward")
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.black)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(Color(red: 0.35, green: 0.95, blue: 0.65), in: Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     // MARK: Totals
 
     private var totals: some View {
-        let t = model.todayTotals
+        let t = model.selectedDayTotals
+        let onToday = Calendar.current.isDateInToday(model.selectedDay)
         return VStack(spacing: 6) {
             if t.entryCount == 0 {
-                Text("No meals logged today.")
+                Text(onToday ? "No meals logged today." : "No meals logged on this day.")
                     .font(.footnote)
                     .foregroundStyle(.white.opacity(0.5))
             } else {

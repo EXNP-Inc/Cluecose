@@ -422,3 +422,146 @@ final class FoodLogModelTests: XCTestCase {
                        .noWindowData)
     }
 }
+
+// MARK: - Day browsing + midnight rollover
+
+/// The food card browses past days (‹ ›) with the day's history intact, and
+/// the midnight rollover advances the card only when it was sitting on the
+/// day that just ended. A deliberately browsed past day survives rollover.
+@MainActor
+final class FoodLogDayBrowseTests: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+    private var model: FoodLogModel!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "cluecose.foodlogday.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults?.removePersistentDomain(forName: suiteName)
+        model = FoodLogModel(
+            store: FoodLogStore(defaults: defaults!),
+            llm: StubEstimator(estimate: NutritionPrompt.Estimate()))
+    }
+
+    override func tearDown() {
+        defaults?.removePersistentDomain(forName: suiteName)
+        model = nil
+        defaults = nil
+        super.tearDown()
+    }
+
+    /// A meal at local noon `daysAgo` days (noon sidesteps any edge-of-day
+    /// ambiguity). kcal = 100 × (daysAgo + 1) so each day's total is distinct.
+    private func entry(_ description: String, daysAgo: Int) -> FoodEntry {
+        let cal = Calendar.current
+        let day = cal.date(byAdding: .day, value: -daysAgo,
+                           to: cal.startOfDay(for: Date()))!
+        let date = cal.date(bySettingHour: 12, minute: 0, second: 0, of: day)!
+        return FoodEntry(dateEpochSeconds: date.timeIntervalSince1970,
+                         description: description,
+                         caloriesKcal: 100.0 * Double(daysAgo + 1))
+    }
+
+    private func dayStart(_ daysAgo: Int) -> Date {
+        let cal = Calendar.current
+        return cal.date(byAdding: .day, value: -daysAgo,
+                        to: cal.startOfDay(for: Date()))!
+    }
+
+    func testInitialDayIsToday() {
+        XCTAssertEqual(model.selectedDay, Calendar.current.startOfDay(for: Date()))
+        XCTAssertFalse(model.canStepForward, "today is the most recent browsable day")
+        XCTAssertFalse(model.canStepBackward, "no stored entries → nothing to step back to")
+    }
+
+    func testDaySteppingClampedToStoredHistory() {
+        model.store.add(entry("dinner", daysAgo: 0))
+        model.store.add(entry("lunch", daysAgo: 1))
+        model.store.add(entry("breakfast", daysAgo: 2))
+        model.refresh()
+
+        XCTAssertEqual(model.selectedDay, dayStart(0))
+        XCTAssertEqual(model.selectedDayTotals.entryCount, 1)
+        XCTAssertEqual(model.selectedDayTotals.kcal, 100)
+        XCTAssertFalse(model.canStepForward)
+
+        model.stepDay(false) // → yesterday
+        XCTAssertEqual(model.selectedDay, dayStart(1))
+        XCTAssertEqual(model.selectedDayTotals.entryCount, 1)
+        XCTAssertEqual(model.selectedDayTotals.kcal, 200)
+        XCTAssertTrue(model.canStepForward, "a day behind today can step forward")
+        XCTAssertTrue(model.canStepBackward)
+
+        model.stepDay(false) // → two days ago (oldest stored)
+        XCTAssertEqual(model.selectedDay, dayStart(2))
+        XCTAssertEqual(model.selectedDayTotals.kcal, 300)
+        XCTAssertFalse(model.canStepBackward, "the oldest stored day is the floor")
+
+        model.stepDay(true)  // → yesterday
+        XCTAssertEqual(model.selectedDay, dayStart(1))
+        model.stepDay(true)  // → today
+        XCTAssertEqual(model.selectedDay, dayStart(0))
+        XCTAssertFalse(model.canStepForward, "no stepping into the future")
+    }
+
+    func testTodayTotalsIndependentOfSelectedDay() {
+        model.store.add(entry("old", daysAgo: 1))
+        model.store.add(entry("new", daysAgo: 0))
+        model.refresh()
+
+        model.stepDay(false)
+        XCTAssertEqual(model.selectedDayTotals.entryCount, 1)
+        XCTAssertEqual(model.selectedDayTotals.kcal, 200, "the card shows the browsed day")
+        XCTAssertEqual(model.todayTotals.entryCount, 1)
+        XCTAssertEqual(model.todayTotals.kcal, 100, "todayTotals is always today (watch summary)")
+    }
+
+    /// The bug: the app sat past midnight with the card on "today" (which
+    /// became yesterday). The first `start()` after foreground must roll the
+    /// card onto the new day — its totals must be the new day's (zero until
+    /// logged), while yesterday's history stays browsable.
+    func testMidnightRolloverAdvancesCardOnEndedDay() {
+        model.store.add(entry("yesterday dinner", daysAgo: 1))
+        model.refresh()
+
+        // Simulate the last active moment being on the previous day, card on
+        // that day.
+        model.lastSeenDay = dayStart(1)
+        model.selectedDay = dayStart(1)
+        XCTAssertEqual(model.selectedDayTotals.entryCount, 1, "pre-rollover: the old 'today' shows its meals")
+
+        model.tickDayRollover()
+
+        XCTAssertEqual(model.selectedDay, dayStart(0), "the card rolls onto the new day")
+        XCTAssertEqual(model.selectedDayTotals.entryCount, 0, "the new day starts at zero")
+        XCTAssertEqual(model.lastSeenDay, dayStart(0))
+        // The old day's data is intact — step back and it is still there.
+        model.stepDay(false)
+        XCTAssertEqual(model.selectedDay, dayStart(1))
+        XCTAssertEqual(model.selectedDayTotals.entryCount, 1)
+        model.backToToday()
+        XCTAssertEqual(model.selectedDay, dayStart(0))
+    }
+
+    /// A deliberately browsed past day must SURVIVE the rollover: the user is
+    /// still looking at it, and snapping them to today would be wrong.
+    func testRolloverKeepsDeliberatelyBrowsedPastDay() {
+        model.lastSeenDay = dayStart(1)
+        model.selectedDay = dayStart(2)
+
+        model.tickDayRollover()
+
+        XCTAssertEqual(model.selectedDay, dayStart(2), "browsed past day survives the rollover")
+        XCTAssertEqual(model.lastSeenDay, dayStart(0), "but the seen-day marker still advances")
+    }
+
+    func testRolloverIsNoOpWithinSameDay() {
+        model.tickDayRollover()
+        let today = dayStart(0)
+        XCTAssertEqual(model.selectedDay, today)
+        model.tickDayRollover()
+        XCTAssertEqual(model.selectedDay, today, "a second tick in the same day is a no-op")
+    }
+}
