@@ -27,6 +27,9 @@ struct FoodLogCard: View {
     var onEdit: (FoodEntry) -> Void
     /// Opens the per-meal detail + analytics view — set by the parent.
     var onDetail: (FoodEntry) -> Void
+    /// Opens this CARD's analytics detail sheet (macro donut, 7-day kcal,
+    /// the day's meals) — set by the parent (ContentView).
+    var onOpen: (() -> Void)?
 
     /// In-app meal search box: filters the day's entries by description,
     /// serving or context. Small and dependency-free (no Spotlight / CSSearchableItem
@@ -123,6 +126,9 @@ struct FoodLogCard: View {
                     .frame(minWidth: 74)
                 dayStepButton("chevron.right") { model.stepDay(true) }
                     .disabled(!model.canStepForward)
+            }
+            if let onOpen {
+                DetailArrow(action: onOpen)
             }
         }
     }

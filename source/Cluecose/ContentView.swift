@@ -12,6 +12,9 @@ struct ContentView: View {
     /// The per-meal detail + analytics view (opened from the entry's
     /// top-right arrow or its insight callout).
     @State private var detailEntry: FoodEntry?
+    /// The per-CARD analytics detail sheet (opened from the arrow at the
+    /// top-right of any home card). nil = closed.
+    @State private var detailCard: CardKind?
     @FocusState private var accountIDFocused: Bool
 
     var body: some View {
@@ -32,10 +35,10 @@ struct ContentView: View {
                     if let reading = liveReading {
                         heroCard(reading)
                         statsCard
-                        BurnModeCard()
-                        StatsGridCard()
+                        BurnModeCard(onOpen: { detailCard = .burnMode })
+                        StatsGridCard(onOpen: { detailCard = .metrics })
                         historyCard
-                        TipsCard()
+                        TipsCard(onOpen: { detailCard = .tips })
                         FoodLogCard(model: model.foodLog,
                                     onAdd: { foodSheetEntry = nil; showFoodSheet = true },
                                     onEdit: { entry in
@@ -44,8 +47,10 @@ struct ContentView: View {
                                     },
                                     onDetail: { entry in
                                         detailEntry = entry
-                                    })
-                        PatternsCard(model: model.foodLog)
+                                    },
+                                    onOpen: { detailCard = .food })
+                        PatternsCard(model: model.foodLog,
+                                     onOpen: { detailCard = .patterns })
                     } else if model.hasPairedSensor {
                         listeningCard
                     }
@@ -81,6 +86,9 @@ struct ContentView: View {
             FoodDetailView(model: model.foodLog,
                            glucose: model,
                            entry: entry)
+        }
+        .sheet(item: $detailCard) { kind in
+            CardDetailSheet(kind: kind, glucose: model, food: model.foodLog)
         }
     }
 
@@ -298,6 +306,7 @@ struct ContentView: View {
                 .padding(.horizontal, 10)
                 .padding(.vertical, 5)
                 .background(.white.opacity(0.12), in: Capsule())
+                DetailArrow { detailCard = .hero }
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 14) {
@@ -368,6 +377,9 @@ struct ContentView: View {
             divider
             stat("In range", String(format: "%.0f%%", stats.inRangePct), "checkmark.seal.fill",
                  Color(red: 0.30, green: 0.92, blue: 0.60))
+            divider
+            DetailArrow { detailCard = .stats24h }
+                .frame(width: 40)
         }
         .frame(height: 92)
         .glassPanel(cornerRadius: 28)
@@ -412,6 +424,7 @@ struct ContentView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.5))
                 }
+                DetailArrow { detailCard = .history }
             }
             chart
                 .frame(height: 190)

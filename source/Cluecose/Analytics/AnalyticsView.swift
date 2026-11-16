@@ -13,6 +13,8 @@ import CluecoseCore
 
 struct BurnModeCard: View {
     @EnvironmentObject var model: GlucoseModel
+    /// Opens the card's analytics detail sheet (set by ContentView).
+    var onOpen: (() -> Void)?
 
     private var tint: Color {
         switch model.burnMode {
@@ -46,6 +48,9 @@ struct BurnModeCard: View {
                 Text("last 24 h")
                     .font(.caption)
                     .foregroundStyle(.white.opacity(0.4))
+                if let onOpen {
+                    DetailArrow(action: onOpen)
+                }
             }
 
             HStack(alignment: .center, spacing: 14) {
@@ -96,6 +101,8 @@ struct BurnModeCard: View {
 
 struct StatsGridCard: View {
     @EnvironmentObject var model: GlucoseModel
+    /// Opens the card's analytics detail sheet (set by ContentView).
+    var onOpen: (() -> Void)?
 
     var body: some View {
         let stats = model.analytics24h
@@ -109,6 +116,9 @@ struct StatsGridCard: View {
                     Text("\(stats.count) readings")
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.4))
+                }
+                if let onOpen {
+                    DetailArrow(action: onOpen)
                 }
             }
 
@@ -168,6 +178,8 @@ struct StatsGridCard: View {
 
 struct TipsCard: View {
     @EnvironmentObject var model: GlucoseModel
+    /// Opens the card's analytics detail sheet (set by ContentView).
+    var onOpen: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -179,6 +191,9 @@ struct TipsCard: View {
                     .font(.system(size: 15, weight: .semibold, design: .rounded))
                     .foregroundStyle(.white)
                 Spacer()
+                if let onOpen {
+                    DetailArrow(action: onOpen)
+                }
             }
 
             if model.tips.isEmpty {

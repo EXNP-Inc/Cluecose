@@ -397,7 +397,17 @@ struct MetricTrendChart: View {
         case auc = "AUC>140"
         var id: String { rawValue }
     }
-    @State private var metric: Metric = .tir
+    var initialMetric: Metric = .tir
+    @State private var metric: Metric
+
+    init(days: [DailyGlucoseStats],
+         unit: GlucoseUnit,
+         initialMetric: Metric = .tir) {
+        self.days = days
+        self.unit = unit
+        self.initialMetric = initialMetric
+        _metric = State(initialValue: initialMetric)
+    }
 
     private func value(_ d: DailyGlucoseStats) -> Double? {
         switch metric {
@@ -408,10 +418,16 @@ struct MetricTrendChart: View {
         }
     }
 
+    private struct Point: Identifiable {
+        var id: Date { date }
+        let date: Date
+        let value: Double
+    }
+
     var body: some View {
-        let pts = days.compactMap { d -> (Date, Double)? in
+        let pts: [Point] = days.compactMap { d in
             guard let v = value(d) else { return nil }
-            return (Date(timeIntervalSince1970: d.dayEpochSeconds), v)
+            return Point(date: Date(timeIntervalSince1970: d.dayEpochSeconds), value: v)
         }
         VStack(alignment: .leading, spacing: 10) {
             Picker("Metric", selection: $metric) {
@@ -423,16 +439,16 @@ struct MetricTrendChart: View {
             if pts.count < 2 {
                 EmptyChart(text: "A couple more days and the trend shows up.")
             } else {
-                Chart(pts, id: \.0) { p in
-                    LineMark(x: .value("Day", p.0), y: .value(metric.rawValue, p.1))
+                Chart(pts) { p in
+                    LineMark(x: .value("Day", p.date), y: .value(metric.rawValue, p.value))
                         .foregroundStyle(ChartColors.inRange)
                         .lineStyle(StrokeStyle(lineWidth: 2.5, lineCap: .round))
                         .interpolationMethod(.monotone)
-                    PointMark(x: .value("Day", p.0), y: .value(metric.rawValue, p.1))
+                    PointMark(x: .value("Day", p.date), y: .value(metric.rawValue, p.value))
                         .foregroundStyle(ChartColors.inRange)
                         .symbolSize(36)
                         .annotation(position: .top, spacing: 4) {
-                            Text(axisText(p.1))
+                            Text(axisText(p.value))
                                 .font(.system(size: 8, weight: .bold))
                                 .foregroundStyle(.white.opacity(0.75))
                         }
@@ -468,6 +484,12 @@ struct MetricTrendChart: View {
 struct DailyBarsChart: View {
     let days: [DailyGlucoseStats]
 
+    private struct Bar: Identifiable {
+        let id: Int
+        let date: Date
+        let value: Int
+    }
+
     private func color(_ score: Int) -> Color {
         switch score {
         case 70...: return ChartColors.inRange
@@ -476,20 +498,22 @@ struct DailyBarsChart: View {
         }
     }
 
-    var body: some View {
-        let scored = days.enumerated().compactMap { i, d -> (Int, Date, Int)? in
-            guard let bal = d.balance else { return nil }
-            return (i, Date(timeIntervalSince1970: d.dayEpochSeconds), bal)
+    private var bars: [Bar] {
+        days.enumerated().compactMap { i, d in
+            d.balance.map { Bar(id: i, date: Date(timeIntervalSince1970: d.dayEpochSeconds), value: $0) }
         }
-        if scored.isEmpty {
+    }
+
+    var body: some View {
+        if bars.isEmpty {
             EmptyChart(text: "Balance needs a few readings a day — it appears as days fill in.")
         } else {
-            Chart(scored, id: \.0) { s in
-                BarMark(x: .value("Day", s.1), y: .value("Balance", s.2))
-                    .foregroundStyle(color(s.2).opacity(0.85))
+            Chart(bars) { b in
+                BarMark(x: .value("Day", b.date), y: .value("Balance", b.value))
+                    .foregroundStyle(color(b.value).opacity(0.85))
                     .cornerRadius(3)
                     .annotation(position: .top, spacing: 3) {
-                        Text("\(s.2)")
+                        Text("\(b.value)")
                             .font(.system(size: 9, weight: .bold))
                             .foregroundStyle(.white.opacity(0.7))
                     }
@@ -512,6 +536,154 @@ struct DailyBarsChart: View {
                     AxisValueLabel {
                         if let val = v.as(Int.self) {
                             Text("\(val)").foregroundStyle(.white.opacity(0.45))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Generic 7-day daily bars
+
+/// A bar for a per-day numeric value over the last 7 days (used for daily
+/// kcal, and any other day-keyed number the sheets surface). `tint` colors the
+/// bars; days that produced no value leave a blank slot.
+struct DailyValueBarsChart: View {
+    let days: [(date: Date, value: Double?)]
+    let tint: Color
+    let formatValue: (Double) -> String
+
+    private struct Bar: Identifiable {
+        let id: Int
+        let date: Date
+        let value: Double
+    }
+
+    private var bars: [Bar] {
+        days.enumerated().compactMap { i, d in
+            d.value.map { Bar(id: i, date: d.date, value: $0) }
+        }
+    }
+
+    var body: some View {
+        if bars.isEmpty {
+            EmptyChart(text: "Nothing logged in this window yet.")
+        } else {
+            let maxV = bars.map(\.value).max() ?? 1
+            Chart(bars) { b in
+                BarMark(x: .value("Day", b.date), y: .value("Value", b.value))
+                    .foregroundStyle(tint.opacity(0.85))
+                    .cornerRadius(3)
+                    .annotation(position: .top, spacing: 3) {
+                        Text(formatValue(b.value))
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+            }
+            .chartYScale(domain: 0...maxV * 1.15)
+            .chartXAxis {
+                AxisMarks(values: .automatic) { v in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                    AxisValueLabel {
+                        if let d = v.as(Date.self) {
+                            Text(d.formatted(.dateTime.weekday(.abbreviated)))
+                                .foregroundStyle(.white.opacity(0.45))
+                        }
+                    }
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) { v in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                    AxisValueLabel {
+                        if let val = v.as(Double.self) {
+                            Text(formatValue(val)).foregroundStyle(.white.opacity(0.45))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Meal response curve
+
+/// The glucose curve around ONE meal: the 30 min before (baseline) through
+/// the 3 h after. The pre-meal baseline is drawn as a dashed reference line
+/// so the response (spike / dip / flat) reads at a glance. `samples` should
+/// already be the series (the caller passes everything; the chart clips to
+/// the window itself so it is safe to hand it the full 7-day series).
+struct MealResponseChart: View {
+    let samples: [GlucoseSample]
+    let mealDate: Date
+    /// The pre-meal baseline (mg/dL). When nil (not enough pre-meal data) no
+    /// reference line is drawn.
+    let baselineMgdl: Double?
+    let unit: GlucoseUnit
+
+    var body: some View {
+        let winLo = mealDate.addingTimeInterval(-30 * 60)
+        let winHi = mealDate.addingTimeInterval(180 * 60)
+        let window = samples
+            .filter { $0.date >= winLo && $0.date <= winHi }
+            .sorted { $0.date < $1.date }
+
+        if window.count < 3 {
+            EmptyChart(text: "Not enough readings around this meal to draw its curve yet.")
+        } else {
+            let values = window.map(\.mgdl)
+            let lo: Double = max(0, min(60, values.min() ?? 60) - 5)
+            let hi: Double = max(200, values.max() ?? 140) + 5
+            Chart {
+                targetBand()
+                if let base = baselineMgdl {
+                    RuleMark(y: .value("Baseline", base))
+                        .foregroundStyle(.white.opacity(0.4))
+                        .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                        .annotation(position: .bottomTrailing, spacing: 2) {
+                            Text("baseline \(unit.format(fromMgdl: base))")
+                                .font(.system(size: 8, weight: .medium))
+                                .foregroundStyle(.white.opacity(0.5))
+                        }
+                }
+                RuleMark(x: .value("Meal", mealDate))
+                    .foregroundStyle(ChartColors.mealMarker.opacity(0.6))
+                    .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+                    .annotation(position: .top, spacing: 2) {
+                        Image(systemName: "fork.knife")
+                            .font(.system(size: 8, weight: .bold))
+                            .foregroundStyle(ChartColors.mealMarker)
+                    }
+                ForEach(window) { s in
+                    AreaMark(x: .value("Time", s.date), y: .value("Glucose", s.mgdl))
+                        .foregroundStyle(
+                            LinearGradient(colors: [CluecoseTheme.glow(for: .inRange).opacity(0.30), .clear],
+                                           startPoint: .top, endPoint: .bottom))
+                        .interpolationMethod(.catmullRom)
+                    LineMark(x: .value("Time", s.date), y: .value("Glucose", s.mgdl))
+                        .foregroundStyle(
+                            LinearGradient(colors: [Color(red: 0.45, green: 0.95, blue: 0.75),
+                                                    Color(red: 0.35, green: 0.80, blue: 0.95)],
+                                           startPoint: .leading, endPoint: .trailing))
+                        .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                        .interpolationMethod(.catmullRom)
+                }
+            }
+            .chartYScale(domain: lo...hi)
+            .chartXAxis {
+                AxisMarks(values: .stride(by: .minute, count: 30)) { _ in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                    AxisValueLabel(format: .dateTime.hour().minute())
+                        .foregroundStyle(.white.opacity(0.45))
+                }
+            }
+            .chartYAxis {
+                AxisMarks(position: .trailing, values: [lo, (lo + hi) / 2, hi]) { v in
+                    AxisGridLine().foregroundStyle(.white.opacity(0.08))
+                    AxisValueLabel {
+                        if let val = v.as(Double.self) {
+                            Text(unit.format(fromMgdl: val)).foregroundStyle(.white.opacity(0.45))
                         }
                     }
                 }

@@ -39,6 +39,7 @@
 		A88C69ADBE969E442E84E6FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 92150EF193F85B429ED12470 /* Assets.xcassets */; };
 		C06FA87607C77DE090154A5B /* FoodLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22B8E1ABDC4151674AE2C80C /* FoodLogStore.swift */; };
 		CA5A0C5C04248121D4F3C82B /* FoodDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798CB8D1A79C6BA277655E61 /* FoodDetailView.swift */; };
+		CAD501F24165437369D3029A /* CardDetailSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17774124AD88128C922418B6 /* CardDetailSheets.swift */; };
 		CFED26E84B07EF19109724A6 /* FoodLogSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99AF97CD9782C76CCBE4021F /* FoodLogSheet.swift */; };
 		DD0E271DC52C4C11EC5C835B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3BF1239158269AED92F6EAC /* ContentView.swift */; };
 		DDE2897FA15BF4787CDB8886 /* GlucoseModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A8FC2FF578D2EE2298384A /* GlucoseModel.swift */; };
@@ -99,6 +100,7 @@
 /* Begin PBXFileReference section */
 		0F82A45BA2EF361D14861B3D /* PatternsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatternsCard.swift; sourceTree = "<group>"; };
 		14A8FC2FF578D2EE2298384A /* GlucoseModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlucoseModel.swift; sourceTree = "<group>"; };
+		17774124AD88128C922418B6 /* CardDetailSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailSheets.swift; sourceTree = "<group>"; };
 		22B8E1ABDC4151674AE2C80C /* FoodLogStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodLogStore.swift; sourceTree = "<group>"; };
 		2320D5F796DAAA78175DD689 /* WatchReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchReceiver.swift; sourceTree = "<group>"; };
 		23C11200511C4F9819814B3D /* FoodLogModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodLogModelTests.swift; sourceTree = "<group>"; };
@@ -180,6 +182,7 @@
 			isa = PBXGroup;
 			children = (
 				B02DDCCD02360299425C1A1C /* AnalyticsView.swift */,
+				17774124AD88128C922418B6 /* CardDetailSheets.swift */,
 				B81078192E4FF4022C22B23D /* ChartsKit.swift */,
 			);
 			path = Analytics;
@@ -546,6 +549,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				695F6ACAA64122108B8D33AD /* AnalyticsView.swift in Sources */,
+				CAD501F24165437369D3029A /* CardDetailSheets.swift in Sources */,
 				EBAA01B8B615B3F8DA7B957E /* ChartsKit.swift in Sources */,
 				7D2227D7319FF94B9AFBA010 /* CluecoseApp.swift in Sources */,
 				E4E44AC11696D65B1A419DDB /* CluecoseGlucoseAttributes.swift in Sources */,

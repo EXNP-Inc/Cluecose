@@ -15,12 +15,21 @@ import CluecoseCore
 
 struct PatternsCard: View {
     @ObservedObject var model: FoodLogModel
+    /// Opens this CARD's analytics detail sheet (hour-of-day heatmap, 7-day
+    /// averages, coaching, sleep association) — set by the parent.
+    var onOpen: (() -> Void)?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Label("Learn", systemImage: "chart.line.uptrend.xyaxis")
-                .font(.system(size: 15, weight: .semibold, design: .rounded))
-                .foregroundStyle(.white)
+            HStack {
+                Label("Learn", systemImage: "chart.line.uptrend.xyaxis")
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
+                    .foregroundStyle(.white)
+                Spacer()
+                if let onOpen {
+                    DetailArrow(action: onOpen)
+                }
+            }
 
             if model.patterns.entryCount == 0 {
                 Text("Log meals for a few days and 7-day patterns appear here.")
