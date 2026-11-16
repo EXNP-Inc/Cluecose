@@ -43,6 +43,7 @@
 		DD0E271DC52C4C11EC5C835B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3BF1239158269AED92F6EAC /* ContentView.swift */; };
 		DDE2897FA15BF4787CDB8886 /* GlucoseModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 14A8FC2FF578D2EE2298384A /* GlucoseModel.swift */; };
 		E4E44AC11696D65B1A419DDB /* CluecoseGlucoseAttributes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 241FAD24336A5BC500F3B5E9 /* CluecoseGlucoseAttributes.swift */; };
+		EBAA01B8B615B3F8DA7B957E /* ChartsKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = B81078192E4FF4022C22B23D /* ChartsKit.swift */; };
 		F29072965553074E03B7EF20 /* WatchHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C8B11035C88AEE55D612FF7 /* WatchHomeView.swift */; };
 /* End PBXBuildFile section */
 
@@ -123,6 +124,7 @@
 		B02DDCCD02360299425C1A1C /* AnalyticsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsView.swift; sourceTree = "<group>"; };
 		B08618405AAB2753F8DD671D /* LibreDirectReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibreDirectReader.swift; sourceTree = "<group>"; };
 		B6B83EBAE435BB9A1726B414 /* CluecoseTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CluecoseTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		B81078192E4FF4022C22B23D /* ChartsKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartsKit.swift; sourceTree = "<group>"; };
 		BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = FoodLLMKey.json; sourceTree = "<group>"; };
 		C0479789E25D323F5D985660 /* NutritionSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionSleep.swift; sourceTree = "<group>"; };
 		C3048089BA4A05883A5A97D5 /* CluecoseTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseTheme.swift; sourceTree = "<group>"; };
@@ -178,6 +180,7 @@
 			isa = PBXGroup;
 			children = (
 				B02DDCCD02360299425C1A1C /* AnalyticsView.swift */,
+				B81078192E4FF4022C22B23D /* ChartsKit.swift */,
 			);
 			path = Analytics;
 			sourceTree = "<group>";
@@ -543,6 +546,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				695F6ACAA64122108B8D33AD /* AnalyticsView.swift in Sources */,
+				EBAA01B8B615B3F8DA7B957E /* ChartsKit.swift in Sources */,
 				7D2227D7319FF94B9AFBA010 /* CluecoseApp.swift in Sources */,
 				E4E44AC11696D65B1A419DDB /* CluecoseGlucoseAttributes.swift in Sources */,
 				7588027009566DF4DD046CEC /* CluecoseTheme.swift in Sources */,
