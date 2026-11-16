@@ -1,0 +1,77 @@
+{
+  "cases": [
+    {
+      "expect": {
+        "balance": 100
+      },
+      "name": "perfect",
+      "stats": {
+        "aucAbove140": 300,
+        "count": 100,
+        "cv": 20,
+        "tir": 0.95
+      }
+    },
+    {
+      "expect": {
+        "balance": 0
+      },
+      "name": "poor",
+      "stats": {
+        "aucAbove140": 2000,
+        "count": 100,
+        "cv": 44,
+        "tir": 0.4
+      }
+    },
+    {
+      "expect": {
+        "balance": 50
+      },
+      "name": "mid",
+      "stats": {
+        "aucAbove140": 1250,
+        "count": 50,
+        "cv": 34.5,
+        "tir": 0.65
+      }
+    },
+    {
+      "expect": {
+        "balance": null
+      },
+      "name": "not-meaningful",
+      "stats": {
+        "aucAbove140": 100,
+        "count": 3,
+        "cv": 10,
+        "tir": 0.9
+      }
+    },
+    {
+      "expect": {
+        "balance": 100
+      },
+      "name": "clamped-high",
+      "stats": {
+        "aucAbove140": 0,
+        "count": 60,
+        "cv": 10,
+        "tir": 0.999
+      }
+    },
+    {
+      "expect": {
+        "balance": 0
+      },
+      "name": "clamped-low",
+      "stats": {
+        "aucAbove140": 9999,
+        "count": 60,
+        "cv": 60,
+        "tir": 0.1
+      }
+    }
+  ],
+  "name": "balance-cases"
+}

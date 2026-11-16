@@ -1,0 +1,50 @@
+{
+  "cases": [
+    {
+      "expect": {
+        "carbsFraction": 0.5194805194805194,
+        "carbsKcal": 800,
+        "fatFraction": 0.35064935064935066,
+        "fatKcal": 540,
+        "proteinFraction": 0.12987012987012986,
+        "proteinKcal": 200,
+        "totalKcal": 1540
+      },
+      "name": "full",
+      "totals": {
+        "carbsG": 200,
+        "fatG": 60,
+        "proteinG": 50
+      }
+    },
+    {
+      "expect": {
+        "carbsFraction": 1.0,
+        "carbsKcal": 400,
+        "fatFraction": null,
+        "fatKcal": null,
+        "proteinFraction": null,
+        "proteinKcal": null,
+        "totalKcal": 400
+      },
+      "name": "partial",
+      "totals": {
+        "carbsG": 100
+      }
+    },
+    {
+      "expect": {
+        "carbsFraction": null,
+        "carbsKcal": null,
+        "fatFraction": null,
+        "fatKcal": null,
+        "proteinFraction": null,
+        "proteinKcal": null,
+        "totalKcal": null
+      },
+      "name": "none",
+      "totals": {}
+    }
+  ],
+  "name": "macro-cases"
+}

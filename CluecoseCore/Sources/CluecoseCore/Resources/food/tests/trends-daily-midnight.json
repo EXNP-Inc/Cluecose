@@ -1,0 +1,100 @@
+{
+  "days": 2,
+  "expect": {
+    "dayCount": 2,
+    "days": [
+      {
+        "aucAbove140": 0.0,
+        "balance": 100,
+        "count": 6,
+        "cv": 8.451542547285166,
+        "dayEpochSeconds": 1704758400.0,
+        "gmi": 6.098333333333334,
+        "mean": 116.66666666666667,
+        "tar": 0.0,
+        "tbr": 0.0,
+        "tir": 1.0
+      },
+      {
+        "aucAbove140": 2250.0,
+        "balance": 50,
+        "count": 10,
+        "cv": 21.71819092569628,
+        "dayEpochSeconds": 1704844800.0,
+        "gmi": 7.05035,
+        "mean": 156.5,
+        "tar": 0.35294117647058826,
+        "tbr": 0.0,
+        "tir": 0.6470588235294118
+      }
+    ]
+  },
+  "name": "daily-midnight",
+  "nowEpochSeconds": 1704889800.0,
+  "samples": [
+    {
+      "epochSeconds": 1704841200.0,
+      "mgdl": 110.0
+    },
+    {
+      "epochSeconds": 1704841500.0,
+      "mgdl": 115.0
+    },
+    {
+      "epochSeconds": 1704841800.0,
+      "mgdl": 120.0
+    },
+    {
+      "epochSeconds": 1704842100.0,
+      "mgdl": 125.0
+    },
+    {
+      "epochSeconds": 1704842400.0,
+      "mgdl": 130.0
+    },
+    {
+      "epochSeconds": 1704844500.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704845100.0,
+      "mgdl": 110.0
+    },
+    {
+      "epochSeconds": 1704845700.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704846300.0,
+      "mgdl": 220.0
+    },
+    {
+      "epochSeconds": 1704846900.0,
+      "mgdl": 190.0
+    },
+    {
+      "epochSeconds": 1704847500.0,
+      "mgdl": 160.0
+    },
+    {
+      "epochSeconds": 1704848100.0,
+      "mgdl": 150.0
+    },
+    {
+      "epochSeconds": 1704848700.0,
+      "mgdl": 145.0
+    },
+    {
+      "epochSeconds": 1704849300.0,
+      "mgdl": 135.0
+    },
+    {
+      "epochSeconds": 1704849900.0,
+      "mgdl": 125.0
+    },
+    {
+      "epochSeconds": 1704889800.0,
+      "mgdl": 130.0
+    }
+  ]
+}

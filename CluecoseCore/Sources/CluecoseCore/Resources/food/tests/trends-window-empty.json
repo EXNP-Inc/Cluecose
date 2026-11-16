@@ -1,0 +1,9 @@
+{
+  "expect": {
+    "count": 0
+  },
+  "name": "window-empty",
+  "nowEpochSeconds": 1704888000.0,
+  "samples": [],
+  "windowSeconds": 3600
+}

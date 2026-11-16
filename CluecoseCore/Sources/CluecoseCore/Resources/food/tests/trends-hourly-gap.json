@@ -1,0 +1,104 @@
+{
+  "expect": {
+    "bucketCount": 4,
+    "buckets": [
+      {
+        "coveredSeconds": 600.0,
+        "maxMgdl": 190,
+        "medianMgdl": 190,
+        "minMgdl": 190,
+        "startEpochSeconds": 1704877200.0,
+        "tar": 1.0,
+        "tbr": 0.0,
+        "tir": 0.0
+      },
+      {
+        "coveredSeconds": 1200.0,
+        "maxMgdl": 195,
+        "medianMgdl": 185,
+        "minMgdl": 65,
+        "startEpochSeconds": 1704880800.0,
+        "tar": 0.5,
+        "tbr": 0.5,
+        "tir": 0.0
+      },
+      {
+        "coveredSeconds": 1800.0,
+        "maxMgdl": 120,
+        "medianMgdl": 105.0,
+        "minMgdl": 60,
+        "startEpochSeconds": 1704884400.0,
+        "tar": 0.0,
+        "tbr": 0.0,
+        "tir": 1.0
+      },
+      {
+        "coveredSeconds": 660.0,
+        "maxMgdl": 140,
+        "medianMgdl": 135.0,
+        "minMgdl": 130,
+        "startEpochSeconds": 1704888000.0,
+        "tar": 0.0,
+        "tbr": 0.0,
+        "tir": 1.0
+      }
+    ]
+  },
+  "name": "hourly-gap",
+  "nowEpochSeconds": 1704889800.0,
+  "samples": [
+    {
+      "epochSeconds": 1704877200.0,
+      "mgdl": 100
+    },
+    {
+      "epochSeconds": 1704877800.0,
+      "mgdl": 120
+    },
+    {
+      "epochSeconds": 1704878400.0,
+      "mgdl": 140
+    },
+    {
+      "epochSeconds": 1704880200.0,
+      "mgdl": 190
+    },
+    {
+      "epochSeconds": 1704880800.0,
+      "mgdl": 185
+    },
+    {
+      "epochSeconds": 1704881400.0,
+      "mgdl": 195
+    },
+    {
+      "epochSeconds": 1704883800.0,
+      "mgdl": 65
+    },
+    {
+      "epochSeconds": 1704884400.0,
+      "mgdl": 60
+    },
+    {
+      "epochSeconds": 1704886200.0,
+      "mgdl": 100
+    },
+    {
+      "epochSeconds": 1704886800.0,
+      "mgdl": 110
+    },
+    {
+      "epochSeconds": 1704887400.0,
+      "mgdl": 120
+    },
+    {
+      "epochSeconds": 1704888000.0,
+      "mgdl": 130
+    },
+    {
+      "epochSeconds": 1704888600.0,
+      "mgdl": 140
+    }
+  ],
+  "windowSeconds": 10800
+}

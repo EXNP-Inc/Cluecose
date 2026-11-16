@@ -1,0 +1,162 @@
+{
+  "expect": {
+    "bucketCount": 5,
+    "buckets": [
+      {
+        "coveredSeconds": 3600.0,
+        "maxMgdl": 100.0,
+        "medianMgdl": 100.0,
+        "minMgdl": 100.0,
+        "startEpochSeconds": 1704873600.0,
+        "tar": 0.0,
+        "tbr": 0.0,
+        "tir": 1.0
+      },
+      {
+        "coveredSeconds": 3600.0,
+        "maxMgdl": 200.0,
+        "medianMgdl": 200.0,
+        "minMgdl": 200.0,
+        "startEpochSeconds": 1704877200.0,
+        "tar": 1.0,
+        "tbr": 0.0,
+        "tir": 0.0
+      },
+      {
+        "coveredSeconds": 3600.0,
+        "maxMgdl": 60.0,
+        "medianMgdl": 60.0,
+        "minMgdl": 60.0,
+        "startEpochSeconds": 1704880800.0,
+        "tar": 0.0,
+        "tbr": 1.0,
+        "tir": 0.0
+      },
+      {
+        "coveredSeconds": 3600.0,
+        "maxMgdl": 100.0,
+        "medianMgdl": 100.0,
+        "minMgdl": 100.0,
+        "startEpochSeconds": 1704884400.0,
+        "tar": 0.0,
+        "tbr": 0.0,
+        "tir": 1.0
+      },
+      {
+        "coveredSeconds": 0.0,
+        "maxMgdl": 150.0,
+        "medianMgdl": 150.0,
+        "minMgdl": 150.0,
+        "startEpochSeconds": 1704888000.0,
+        "tar": 0.0,
+        "tbr": 0.0,
+        "tir": 0.0
+      }
+    ]
+  },
+  "name": "hourly-basic",
+  "nowEpochSeconds": 1704888000.0,
+  "samples": [
+    {
+      "epochSeconds": 1704873600.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704874200.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704874800.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704875400.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704876000.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704876600.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704877200.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704877800.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704878400.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704879000.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704879600.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704880200.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704880800.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704881400.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704882000.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704882600.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704883200.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704883800.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704884400.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704885000.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704885600.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704886200.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704886800.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704887400.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704888000.0,
+      "mgdl": 150.0
+    }
+  ],
+  "windowSeconds": 14400
+}

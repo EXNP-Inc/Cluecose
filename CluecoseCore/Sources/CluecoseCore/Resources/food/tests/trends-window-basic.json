@@ -1,0 +1,74 @@
+{
+  "expect": {
+    "aucAbove140": 3200.0,
+    "aucShare": 0.1904761904761905,
+    "count": 13,
+    "cv": 23.385358667337137,
+    "gmi": 7.134,
+    "max": 220.0,
+    "mean": 160.0,
+    "min": 100.0,
+    "stdDev": 37.416573867739416,
+    "tar": 0.25,
+    "tbr": 0.0,
+    "tbr2": 0.0,
+    "tir": 0.75
+  },
+  "name": "window-basic",
+  "nowEpochSeconds": 1704888000.0,
+  "samples": [
+    {
+      "epochSeconds": 1704880800.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704881400.0,
+      "mgdl": 110.0
+    },
+    {
+      "epochSeconds": 1704882000.0,
+      "mgdl": 120.0
+    },
+    {
+      "epochSeconds": 1704882600.0,
+      "mgdl": 130.0
+    },
+    {
+      "epochSeconds": 1704883200.0,
+      "mgdl": 140.0
+    },
+    {
+      "epochSeconds": 1704883800.0,
+      "mgdl": 150.0
+    },
+    {
+      "epochSeconds": 1704884400.0,
+      "mgdl": 160.0
+    },
+    {
+      "epochSeconds": 1704885000.0,
+      "mgdl": 170.0
+    },
+    {
+      "epochSeconds": 1704885600.0,
+      "mgdl": 180.0
+    },
+    {
+      "epochSeconds": 1704886200.0,
+      "mgdl": 190.0
+    },
+    {
+      "epochSeconds": 1704886800.0,
+      "mgdl": 200.0
+    },
+    {
+      "epochSeconds": 1704887400.0,
+      "mgdl": 210.0
+    },
+    {
+      "epochSeconds": 1704888000.0,
+      "mgdl": 220.0
+    }
+  ],
+  "windowSeconds": 7200
+}

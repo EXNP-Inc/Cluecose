@@ -1,0 +1,62 @@
+{
+  "expect": {
+    "aucAbove140": 1800.0,
+    "aucShare": 0.16071428571428573,
+    "count": 10,
+    "cv": 20.678813097459315,
+    "gmi": 6.9667,
+    "max": 200.0,
+    "mean": 153.0,
+    "min": 100.0,
+    "stdDev": 31.63858403911275,
+    "tar": 0.125,
+    "tbr": 0.0,
+    "tbr2": 0.0,
+    "tir": 0.875
+  },
+  "name": "window-gap",
+  "nowEpochSeconds": 1704888000.0,
+  "samples": [
+    {
+      "epochSeconds": 1704880800.0,
+      "mgdl": 100.0
+    },
+    {
+      "epochSeconds": 1704881400.0,
+      "mgdl": 110.0
+    },
+    {
+      "epochSeconds": 1704883800.0,
+      "mgdl": 130.0
+    },
+    {
+      "epochSeconds": 1704884400.0,
+      "mgdl": 140.0
+    },
+    {
+      "epochSeconds": 1704885000.0,
+      "mgdl": 150.0
+    },
+    {
+      "epochSeconds": 1704885600.0,
+      "mgdl": 160.0
+    },
+    {
+      "epochSeconds": 1704886200.0,
+      "mgdl": 170.0
+    },
+    {
+      "epochSeconds": 1704886800.0,
+      "mgdl": 180.0
+    },
+    {
+      "epochSeconds": 1704887400.0,
+      "mgdl": 190.0
+    },
+    {
+      "epochSeconds": 1704888000.0,
+      "mgdl": 200.0
+    }
+  ],
+  "windowSeconds": 7200
+}

@@ -1,0 +1,50 @@
+{
+  "expect": {
+    "aucAbove140": 1525.0,
+    "aucShare": 0.18154761904761907,
+    "count": 7,
+    "cv": 48.979685177595876,
+    "gmi": 6.427242857142858,
+    "max": 210.0,
+    "mean": 130.42857142857142,
+    "min": 50.0,
+    "stdDev": 63.88350366735005,
+    "tar": 0.3333333333333333,
+    "tbr": 0.5,
+    "tbr2": 0.16666666666666666,
+    "tir": 0.16666666666666666
+  },
+  "name": "window-severelow",
+  "nowEpochSeconds": 1704888000.0,
+  "samples": [
+    {
+      "epochSeconds": 1704884400.0,
+      "mgdl": 50.0
+    },
+    {
+      "epochSeconds": 1704885000.0,
+      "mgdl": 60.0
+    },
+    {
+      "epochSeconds": 1704885600.0,
+      "mgdl": 68.0
+    },
+    {
+      "epochSeconds": 1704886200.0,
+      "mgdl": 150.0
+    },
+    {
+      "epochSeconds": 1704886800.0,
+      "mgdl": 190.0
+    },
+    {
+      "epochSeconds": 1704887400.0,
+      "mgdl": 210.0
+    },
+    {
+      "epochSeconds": 1704888000.0,
+      "mgdl": 185.0
+    }
+  ],
+  "windowSeconds": 3600
+}
