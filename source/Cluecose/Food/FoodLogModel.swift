@@ -65,7 +65,7 @@ final class FoodLogModel: ObservableObject {
     private var sampleObserver: AnyCancellable?
 
     init(store: FoodLogStore = FoodLogStore(),
-         llm: FoodEstimating = FoodLLMClient.shared) {
+         llm: FoodEstimating = FoodEngineRouter.shared) {
         self.store = store
         self.llm = llm
         entries = store.all()

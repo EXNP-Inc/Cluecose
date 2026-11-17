@@ -169,6 +169,7 @@ struct ContentView: View {
                     .background(.white.opacity(0.12), in: Circle())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel("Settings")
         }
         .padding(.vertical, 6)
     }
@@ -664,6 +665,9 @@ struct SettingsSheet: View {
     @State private var llmBaseURL = FoodLLMConfig.load().baseURL
     @State private var llmModel = FoodLLMConfig.load().model
     @State private var llmAPIKey = FoodLLMConfig.load().apiKey
+    // Engine choice (on-device / remote / off). Read fresh so a change made in
+    // another scene shows here; written on every selection.
+    @State private var engineChoice: FoodEngine = FoodEngineRouter.choice
     @State private var testResult: String?
     @State private var isTesting = false
 
@@ -827,6 +831,37 @@ struct SettingsSheet: View {
     @ViewBuilder
     private var nutritionSection: some View {
         Section("Nutrition analysis") {
+            // Engine switch: on-device (Apple Intelligence) vs remote endpoint.
+            // Default is Remote (proven + the built-in key); "Off" = manual
+            // entry only. The on-device row is disabled when the model isn't
+            // available on this device, with the reason shown.
+            Picker("Engine", selection: $engineChoice) {
+                ForEach(FoodEngine.allCases) { engine in
+                    Text(engine.displayName).tag(engine)
+                }
+            }
+            .pickerStyle(.segmented)
+            .disabled(false)
+            .onChange(of: engineChoice) { _, newValue in
+                FoodEngineRouter.choice = newValue
+            }
+            if engineChoice == .onDevice {
+                Label(FoodEngineRouter.onDeviceStatus,
+                      systemImage: FoodEngineRouter.onDeviceAvailable ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
+                    .font(.caption)
+                    .foregroundStyle(FoodEngineRouter.onDeviceAvailable ? .green : .orange)
+                Text("Text and photos are estimated entirely on this phone (Apple Intelligence) — nothing is sent anywhere. If it can't be used, Cluecose falls back to the remote endpoint automatically.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else if engineChoice == .remote {
+                Text("Estimates are computed by the remote endpoint below (your photo and description go to that server only; glucose never does).")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text("No automatic estimation — meals save with empty nutrition rows for you to fill in.")
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+            }
             VStack(alignment: .leading, spacing: 8) {
                 TextField("Base URL", text: $llmBaseURL)
                     .textFieldStyle(.roundedBorder)
