@@ -3,6 +3,7 @@ import Combine
 import ActivityKit
 import BackgroundTasks
 import CluecoseCore
+import LibreCRKit
 
 /// High-level app phase, derived from the reader's state.
 enum LibrePhase: Equatable {
@@ -346,8 +347,24 @@ final class GlucoseModel: ObservableObject {
     /// Tries the receiver-ID candidates in order; on a 0xB1 (sensor bound to a
     /// different receiver) it asks the user to tap again with the next ID, and
     /// when the ladder is exhausted it asks for the LibreView Account ID.
+    ///
+    /// "Scan a sensor that's ours → keep working, change nothing": when a
+    /// sensor is already paired to this phone, the tap resumes the stored
+    /// session over BLE instead of re-running the NFC activation — an NFC
+    /// activation on an already-paired sensor rotates its BLE PIN for no
+    /// reason, and the fresh 03 03 that follows is the one thing that can
+    /// poison the sensor's session. To pair a DIFFERENT sensor while one is
+    /// paired: Settings → "Forget sensor", then tap the new one (it pairs
+    /// fresh via the ladder). The same applies to a stale cached session that
+    /// won't resume — forget, then tap.
     func pair() async {
         guard !pairingInProgress else { return }
+        if directReader.hasSavedState {
+            clog("PAIR: already paired — skipping the NFC tap, resuming the stored session")
+            status = "This sensor is already paired here — resuming it without re-pairing. To pair a different sensor: Settings → Forget sensor, then tap the new one."
+            reconnectNow()
+            return
+        }
         pairingInProgress = true
         defer { pairingInProgress = false }
         lastError = nil
@@ -362,6 +379,9 @@ final class GlucoseModel: ObservableObject {
                         receiverID: candidate.value,
                         receiverIDSource: candidate.source
                     )
+                    if candidate.source != "accountless" {
+                        status = "Sensor taken over — it's now ours, and every future tap on this phone resumes it as-is."
+                    }
                     refreshDerived()
                     return
                 } catch DirectReaderError.nfcReceiverMismatch {
@@ -370,10 +390,13 @@ final class GlucoseModel: ObservableObject {
                         status = "That receiver ID was rejected by the sensor — tap it again to try the next one…"
                         continue
                     }
-                    // Ladder exhausted: the sensor was activated by an Abbott
-                    // app and our IDs don't match. Ask for the account UUID.
+                    // Ladder exhausted: the sensor is bound to a receiver ID
+                    // we don't have. Takeover path: get the other app's
+                    // account UUID (folded like the Abbott apps) — or, when
+                    // the other reader is Cluecose itself, its "Your
+                    // receiver ID" value (Settings → Sensor) pasted raw.
                     needsReceiverID = true
-                    lastError = "This sensor was registered by another app's account. That app's Account ID is a UUID — open it (or its website) and copy the Account ID from your account / report page, paste it in the field above, then tap the sensor again. It never leaves your phone."
+                    lastError = "This sensor is paired to another app, so it won't talk to us until we use the receiver ID it was activated with. Paste the value for the other app into the field above: the Libre app's Account ID (a UUID from your account page or report link), or another Cluecose phone's “Your receiver ID” (8 hex digits) — Cluecose tells the two apart automatically. Then tap the sensor again — Cluecose takes it over from here."
                     break
                 }
             }
@@ -671,6 +694,13 @@ final class GlucoseModel: ObservableObject {
     // MARK: Presentations
 
     var hasPairedSensor: Bool { directReader.hasSavedState }
+
+    /// This install's own receiver ID (little-endian hex) — shown in Settings
+    /// so the same sensor can be paired on ANOTHER Cluecose install: paste it
+    /// there as the "other install's receiver ID".
+    var ownReceiverIDLEHex: String {
+        Libre3ReceiverID(LibreDirectReader.accountlessReceiverID()).littleEndianHex
+    }
 
     var latest: GlucoseSample? { allSamples.last }
 

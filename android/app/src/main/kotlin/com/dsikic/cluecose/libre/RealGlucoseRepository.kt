@@ -23,6 +23,7 @@ import com.dsikic.cluecose.core.dataplane.DataPlaneDecodedPacket
 import com.dsikic.cluecose.core.dataplane.DataPlaneDecodedPayload
 import com.dsikic.cluecose.core.dataplane.PatchControlCommand
 import com.dsikic.cluecose.core.nfc.Libre3ReceiverID
+import com.dsikic.cluecose.core.nfc.NfcPairLadder
 import com.dsikic.cluecose.core.pairing.PairingFlow
 import com.dsikic.cluecose.core.pairing.Phase5KeySchedule
 import com.dsikic.cluecose.core.pairing.PhoneCert
@@ -171,8 +172,24 @@ class RealGlucoseRepository(
             }
         }
 
-    /** The candidate ladder for the in-flight pair (owner ID first). */
-    @Volatile private var receiverCandidates: List<Libre3ReceiverID> = emptyList()
+    /**
+     * The LibreView Account ID (a UUID) of the OTHER app the sensor was
+     * activated with — the Android mirror of iOS `libreViewAccountID`. When
+     * set, its two Abbott folds join the candidate ladder (after the own ID,
+     * before the raw other-Cluecose-install ID). Persisted.
+     */
+    @Volatile
+    var nfcOwnerAccountID: String? = prefs.getString(OWNER_ACCOUNT_ID_KEY, null)
+        set(value) {
+            field = value
+            prefs.edit().apply {
+                if (value.isNullOrEmpty()) remove(OWNER_ACCOUNT_ID_KEY) else putString(OWNER_ACCOUNT_ID_KEY, value)
+                apply()
+            }
+        }
+
+    /** The candidate ladder for the in-flight pair (own ID first). */
+    @Volatile private var receiverCandidates: List<NfcPairLadder.Candidate> = emptyList()
     @Volatile private var receiverCandidateIndex = 0
 
     @Volatile private var reconnectAttempt = 0 // worker + reconnect threads (backoff counter only)
@@ -241,6 +258,39 @@ class RealGlucoseRepository(
         // the NFC box keeps claiming the reader is armed while the status line
         // says the tap was rejected (observed on the Sony).
         emit(Event.NfcAwaiting(false))
+        // "Scan a sensor that's ours → keep working, change nothing" (iOS
+        // GlucoseModel.pair()): a re-tap while a sensor is paired resumes the
+        // stored session over BLE instead of re-running the NFC activation —
+        // an activation on an already-paired sensor rotates its BLE PIN for no
+        // reason, and the fresh 03 03 that follows is the one thing that can
+        // poison the sensor's session. To pair a DIFFERENT sensor while one is
+        // paired: Settings → Forget sensor, then tap the new one. The same
+        // applies to a stale cached session that won't resume.
+        val saved = state
+        if (saved != null) {
+            Log.i(TAG, "nfcPair: already paired — resuming the stored session, no re-activation")
+            emit(
+                Event.Status(
+                    "This sensor is already paired here — resuming it without re-pairing. " +
+                        "To pair a different sensor: Settings → Forget sensor, then tap the new one.",
+                ),
+            )
+            if (!linkActive && !reconnecting) {
+                cancelled = false
+                reconnecting = true
+                worker.execute {
+                    runCatching {
+                        connectAndAuthorize(saved.blePIN, saved.bleAddress, saved, allowCached = true)
+                    }.onFailure { e ->
+                        Log.w(TAG, "resume after re-tap failed: ${e.message}")
+                        teardownSession()
+                        emit(Event.Status("Reconnect failed: ${shortError(e)}"))
+                        scheduleReconnect()
+                    }
+                }
+            }
+            return
+        }
         if (reader == null) {
             emit(Event.Status("NFC is not available on this device."))
             return
@@ -265,20 +315,29 @@ class RealGlucoseRepository(
         generation += 1
         emit(Event.NfcAwaiting(true))
         emit(Event.Status("Hold the top of the phone to the sensor — pairing over NFC…"))
-        // Candidate ladder (mirrors iOS GlucoseModel.pair()): the receiver ID
-        // the sensor's current owner used FIRST — a switch-receiver from any
-        // other ID is rejected with 0xB1 — then this install's own accountless
-        // ID (covers sensors activated by a different Android install).
-        receiverCandidates = buildList {
-            nfcOwnerReceiverIdLEHex?.let { hex ->
-                runCatching { Libre3ReceiverID.fromLittleEndianHex(hex) }.getOrNull()?.let { add(it) }
-            }
-            val own = accountlessReceiverID()
-            if (none { it == own }) add(own)
-        }
+        // Candidate ladder (mirrors iOS GlucoseModel.pair() /
+        // LibreDirectReader.receiverIDCandidates): THIS INSTALL'S OWN ID
+        // FIRST — a scan of a sensor we already paired takes the very first
+        // tap (keep working, change nothing) — then the other app's account
+        // folds, then a raw receiver ID from another Cluecose install
+        // (takeover). A switch-receiver from any other ID is rejected 0xB1,
+        // so the ladder advances tap by tap until one is accepted.
+        receiverCandidates = NfcPairLadder.build(
+            own = accountlessReceiverID(),
+            ownerAccountID = nfcOwnerAccountID,
+            ownerReceiverIdLEHex = nfcOwnerReceiverIdLEHex,
+        )
         receiverCandidateIndex = 0
-        Log.i(TAG, "NFC pair ladder: ${receiverCandidates.joinToString { it.displayString }}")
+        Log.i(TAG, "NFC pair ladder: ${receiverCandidates.joinToString { "${it.source} ${it.id.displayString}" }}")
         reader.onComplete = { result, failure -> onNfcComplete(reader, result, failure) }
+        // Protocol-layer backstop for the paired guard above: even if a scan
+        // reaches the activation step with a saved pairing for THIS sensor,
+        // never re-activate it — an activation rotates the sensor's BLE PIN
+        // and the fresh 03 03 that follows can poison its session. The
+        // read-only patch info is enough to resume.
+        reader.onPatchInfo = { patchInfo ->
+            state?.serialNumber == patchInfo.serialNumber
+        }
         worker.execute {
             // Release any existing link before the sensor switches to us.
             // (The in-flight connect cycle is already preempted by
@@ -298,7 +357,7 @@ class RealGlucoseRepository(
     /** Arm the reader with the ladder's current receiver-ID candidate. */
     private fun startReaderWithCurrentCandidate(reader: NfcActivationReader) {
         val idx = receiverCandidateIndex
-        val candidate = receiverCandidates.getOrNull(idx)
+        val candidate = receiverCandidates.getOrNull(idx)?.id
             ?: accountlessReceiverID()
         try {
             reader.start(candidate.value)
@@ -403,9 +462,10 @@ class RealGlucoseRepository(
             isWorking = false
             emit(
                 Event.Status(
-                    "The sensor is bound to a receiver ID this install doesn't have. " +
-                        "Settings → Re-pair can set the other install's receiver ID; " +
-                        "otherwise pair the sensor fresh on this phone.",
+                    "This sensor is paired to another app, so it won't talk to us until we use the " +
+                        "receiver ID it was activated with. Libre app: Settings → “Other app's Account ID” " +
+                        "(the UUID from your account page). Another Cluecose phone: Settings → “Other " +
+                        "install's receiver ID”. Then tap the sensor again — Cluecose takes it over from here.",
                 ),
             )
             // The tap preempted the auto-reconnect cycle; resume it for the
@@ -426,6 +486,35 @@ class RealGlucoseRepository(
             if (state != null) scheduleReconnect()
             return
         }
+        if (result.activation == null) {
+            // [onPatchInfo] backstop fired: the tapped sensor IS the one we
+            // already have paired (serial matched) — the activation was
+            // skipped on purpose (no BLE-PIN rotation, no sensor change).
+            // Resume the stored session exactly as the paired guard in
+            // [nfcPair] does.
+            isWorking = false
+            emit(
+                Event.Status(
+                    "This sensor is already paired here — resuming it without re-pairing. " +
+                        "To pair a different sensor: Settings → Forget sensor, then tap the new one.",
+                ),
+            )
+            val saved = state
+            if (saved != null && !linkActive && !reconnecting) {
+                reconnecting = true
+                worker.execute {
+                    runCatching {
+                        connectAndAuthorize(saved.blePIN, saved.bleAddress, saved, allowCached = true)
+                    }.onFailure { e ->
+                        Log.w(TAG, "resume after activation skip failed: ${e.message}")
+                        teardownSession()
+                        emit(Event.Status("Reconnect failed: ${shortError(e)}"))
+                        scheduleReconnect()
+                    }
+                }
+            }
+            return
+        }
         // [isWorking] stays true through the BLE connect so a second
         // "Pair with NFC tap" can't tear down the in-progress handshake.
         emit(Event.Status("NFC OK — connecting over Bluetooth…"))
@@ -439,19 +528,30 @@ class RealGlucoseRepository(
     }
 
     private fun nfcPairConnect(result: NfcActivationReader.PairingResult) {
+        // The activation is guaranteed present here: the activation==null
+        // (activation-skipped) case is handled earlier in [onNfcComplete].
+        val activation = result.activation ?: return
         // Record the receiver ID the sensor actually accepted (the ladder's
         // current candidate), not blindly this install's accountless one — the
         // persisted value must match what activated the sensor.
         val usedIndex = receiverCandidateIndex
-        val receiverId = receiverCandidates.getOrNull(usedIndex) ?: accountlessReceiverID()
-        val receiverSource = if (usedIndex == 0 && nfcOwnerReceiverIdLEHex != null) "ownerId" else "accountless"
+        val used = receiverCandidates.getOrNull(usedIndex)
+        val receiverId = used?.id ?: accountlessReceiverID()
+        val receiverSource = used?.source ?: "accountless"
+        if (used?.source == "otherInstall" || used?.source == "freeStyleLibre3" || used?.source == "libreByAbbott") {
+            emit(
+                Event.Status(
+                    "Sensor taken over — it's now ours, and every future tap on this phone resumes it as-is.",
+                ),
+            )
+        }
         val newState = DirectSensorState(
             serialNumber = result.patchInfo.serialNumber,
-            bleAddress = result.activation.bleAddressDisplay,
-            blePIN = result.activation.blePIN.copyOf(),
+            bleAddress = activation.bleAddressDisplay,
+            blePIN = activation.blePIN.copyOf(),
             receiverIDLEHex = receiverId.littleEndianHex,
             receiverIDSource = receiverSource,
-            activationTimeSeconds = activationEpochSeconds(result.activation.activationTimeRaw),
+            activationTimeSeconds = activationEpochSeconds(activation.activationTimeRaw),
             warmupDurationMinutes = result.patchInfo.warmupMinutes,
             wearDurationMinutes = result.patchInfo.wearDurationMinutes,
             lastGlucoseLifeCount = null,
@@ -1128,6 +1228,14 @@ class RealGlucoseRepository(
         }
     }
 
+    /**
+     * This install's own receiver ID (little-endian hex) — shown in Settings
+     * ("Your receiver ID") so the SAME sensor can be paired on ANOTHER
+     * Cluecose install by pasting it there (the cross-phone takeover).
+     */
+    val ownReceiverIdLEHex: String
+        get() = accountlessReceiverID().littleEndianHex
+
     /** Stable per-install accountless receiver identity (no Abbott material). */
     private fun accountlessReceiverID(): Libre3ReceiverID {
         var id = prefs.getString(ACCOUNTLESS_KEY, null)
@@ -1194,6 +1302,7 @@ class RealGlucoseRepository(
         const val SAMPLES_KEY = "cluecose.libre.directSamples"
         const val ACCOUNTLESS_KEY = "cluecose.libre.accountlessID"
         const val OWNER_RECEIVER_ID_KEY = "cluecose.libre.ownerReceiverID"
+        const val OWNER_ACCOUNT_ID_KEY = "cluecose.libre.ownerAccountID"
 
         /** 48 h sample window (iOS `Self.window`). */
         private const val WINDOW_MS = 48L * 60 * 60 * 1000

@@ -236,6 +236,9 @@ private fun CluecoseRoot(viewModel: GlucoseViewModel, foodViewModel: FoodViewMod
             var receiverId by remember {
                 mutableStateOf(viewModel.ownerReceiverIdLEHex())
             }
+            var accountID by remember {
+                mutableStateOf(viewModel.ownerAccountID())
+            }
             SettingsSheet(
                 state = state,
                 ownerReceiverId = receiverId,
@@ -243,6 +246,12 @@ private fun CluecoseRoot(viewModel: GlucoseViewModel, foodViewModel: FoodViewMod
                     receiverId = it
                     viewModel.setOwnerReceiverId(it.trim().takeIf { s -> s.isNotEmpty() })
                 },
+                ownerAccountID = accountID,
+                onOwnerAccountIDChange = {
+                    accountID = it
+                    viewModel.setOwnerAccountID(it.trim().takeIf { s -> s.isNotEmpty() })
+                },
+                ownReceiverId = viewModel.ownReceiverIdLEHex(),
                 onDismiss = { showSettings = false },
                 onRePair = {
                     showSettings = false

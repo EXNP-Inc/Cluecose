@@ -385,25 +385,40 @@ final class LibreDirectReader {
         return NFCActivationCommand.accountlessReceiverID(from: created)
     }
 
-    /// Ordered receiver-ID candidates to try. With a LibreView Account ID
-    /// (the account UUID from the Libre app — not the login) we fold it the way
-    /// the two Abbott apps do; otherwise we use our own accountless ID.
+    /// Ordered receiver-ID candidates to try. OUR OWN accountless ID goes
+    /// FIRST: scanning a sensor we already paired answers on the very first
+    /// tap (keep working, change nothing) instead of burning a rejected tap.
+    /// The pasted identifier is then shaped by what it IS:
+    ///   - a raw 8-hex-digit receiver ID (another Cluecose install's "Your
+    ///     receiver ID") → used as-is, source "otherInstall". It is NOT an
+    ///     account UUID, so folding it is meaningless and would only burn
+    ///     rejected taps;
+    ///   - anything else (the LibreView Account UUID from the Libre app —
+    ///     not the login) → the two Abbott folds, in app order.
+    /// Mirrors Android's two-field `NfcPairLadder.build` (account field vs
+    /// raw-receiver field) through this app's single settings field.
     static func receiverIDCandidates(accountID: String?) -> [(value: UInt32, source: String)] {
         var out: [(UInt32, String)] = []
+        let accountless = accountlessReceiverID()
+        out.append((accountless, "accountless"))
         let normalized = (accountID ?? "")
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased()
-        if normalized.count >= 8 {
+        if normalized.isEmpty { return out }
+        let isRawReceiverHex = normalized.count == 8 && normalized.allSatisfy { $0.isHexDigit }
+        if isRawReceiverHex {
+            let rawHex = Libre3ReceiverID.parseLittleEndianHex(normalized)
+            if let rawHex, !out.contains(where: { $0.0 == rawHex }) {
+                out.append((rawHex, "otherInstall"))
+            }
+        } else if normalized.count >= 8 {
             let f3 = Libre3ReceiverID(accountID: normalized, derivation: .freeStyleLibre3).value
             let la = Libre3ReceiverID(accountID: normalized, derivation: .libreByAbbott).value
-            out.append((f3, "freeStyleLibre3"))
-            if la != f3 {
-                out.append((la, "libreByAbbott"))
+            for (candidate, source) in [(f3 as UInt32?, "freeStyleLibre3"), (la as UInt32?, "libreByAbbott")] {
+                if let candidate, !out.contains(where: { $0.0 == candidate }) {
+                    out.append((candidate, source))
+                }
             }
-        }
-        let accountless = accountlessReceiverID()
-        if !out.contains(where: { $0.0 == accountless }) {
-            out.append((accountless, "accountless"))
         }
         return out
     }

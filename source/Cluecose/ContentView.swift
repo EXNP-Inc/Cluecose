@@ -260,17 +260,17 @@ struct ContentView: View {
 
     private var pairingSubtitle: String {
         if model.needsReceiverID {
-            return "To read this sensor Cluecose needs the same account identity the sensor's activation app used. Open that app (or its website) and copy your Account ID — the UUID in your account page or report link — into the field below. It's just an identifier — it never leaves your phone."
+            return "To read this sensor Cluecose needs the receiver ID it was activated with. Libre app: paste the Account ID (the UUID from your account page or report link). Another Cluecose phone: paste its “Your receiver ID”. It's just an identifier — it never leaves your phone."
         }
         return "Hold the top edge of your phone against your sensor for a second. This links Cluecose directly to it over Bluetooth so readings update the moment the sensor broadcasts — no account, no cloud."
     }
 
     private var accountIDField: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("Activation app Account ID (UUID)")
+            Text("The sensor's other app — Account ID or receiver ID")
                 .font(.footnote.weight(.medium))
                 .foregroundStyle(.white.opacity(0.7))
-            TextField("e.g. 2977dec2-492a-11ea-9702-0242ac110002",
+            TextField("Libre app: the Account ID UUID · another Cluecose phone: its 8-hex receiver ID",
                       text: $model.libreViewAccountID)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
@@ -682,6 +682,8 @@ struct SettingsSheet: View {
                         Task { await model.pair() }
                     }
                     .disabled(model.pairingInProgress)
+                    LabeledContent("Your receiver ID", value: model.ownReceiverIDLEHex)
+                        .help("This install's own receiver ID — the value another Cluecose install needs to pair the same sensor.")
                 }
 
                 Section("Data") {

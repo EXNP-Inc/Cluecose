@@ -44,10 +44,15 @@ import java.io.IOException
  */
 class NfcActivationReader(activity: Activity) {
 
-    /** A completed NFC pairing exchange (patch info + activation response). */
+    /**
+     * A completed NFC pairing exchange. [activation] is null when the exchange
+     * was SKIPPED by [onPatchInfo] ("this sensor is already ours — don't
+     * re-activate it; keep working without changing anything"): the patch info
+     * (serial) is enough for the repository to resume the stored BLE session.
+     */
     data class PairingResult(
         val patchInfo: Libre3NFCPatchInfo,
-        val activation: Libre3NFCActivationResponse,
+        val activation: Libre3NFCActivationResponse?,
     )
 
     /** Thrown inside the worker thread; caught and delivered via [onComplete]. */
@@ -80,6 +85,17 @@ class NfcActivationReader(activity: Activity) {
     /** Set by the repository before [start]; invoked once on the main thread. */
     @Volatile
     var onComplete: ((result: PairingResult?, failure: Failure?) -> Unit)? = null
+
+    /**
+     * Called on the NFC worker thread right after the read-only patch-info
+     * read, BEFORE the activation/switch-receiver command. Return true to
+     * skip the activation entirely (the sensor is already paired to this
+     * install — re-activating would rotate its BLE PIN for no reason) and
+     * report a [PairingResult] with [PairingResult.activation] == null.
+     * Null = always activate (the historical behavior).
+     */
+    @Volatile
+    var onPatchInfo: ((Libre3NFCPatchInfo) -> Boolean)? = null
 
     private val activity: Activity = activity
 
@@ -228,6 +244,12 @@ class NfcActivationReader(activity: Activity) {
             nfcV.connect()
             val patchInfo = readPatchInfo(nfcV)
             Log.i(TAG, "patch info ok: serial=${patchInfo.serialNumber} state=0x${patchInfo.stateByte.toString(16)} cmd=${patchInfo.recommendedCommandCode}")
+            if (onPatchInfo?.invoke(patchInfo) == true) {
+                Log.i(TAG, "onPatchInfo: sensor already ours (serial=${patchInfo.serialNumber}) — skipping activation, no sensor change")
+                inFlight = false
+                report(PairingResult(patchInfo, null), null, mySession)
+                return
+            }
             val activation = activateOrSwitch(nfcV, patchInfo, receiverId)
             Log.i(TAG, "activation ok: ble=${activation.bleAddressDisplay} timeRaw=${activation.activationTimeRaw.size}B")
             inFlight = false

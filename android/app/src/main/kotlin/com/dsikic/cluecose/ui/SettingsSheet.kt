@@ -61,6 +61,9 @@ fun SettingsSheet(
     state: UiState,
     ownerReceiverId: String,
     onOwnerReceiverIdChange: (String) -> Unit,
+    ownerAccountID: String,
+    onOwnerAccountIDChange: (String) -> Unit,
+    ownReceiverId: String,
     onDismiss: () -> Unit,
     onRePair: () -> Unit,
     onForgetSensor: () -> Unit,
@@ -133,6 +136,20 @@ fun SettingsSheet(
                 ActionRow(
                     text = "Re-pair with NFC tap",
                     onClick = onRePair,
+                )
+                SettingRow(
+                    label = "Your receiver ID",
+                    value = ownReceiverId.ifEmpty { "—" },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    text = "Paste this into another Cluecose phone to pair the same sensor there (it takes the sensor over).",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = CluecoseColors.white(0.35f),
+                )
+                AccountIdField(
+                    value = ownerAccountID,
+                    onValueChange = onOwnerAccountIDChange,
                 )
                 ReceiverIdField(
                     value = ownerReceiverId,
@@ -342,10 +359,55 @@ private fun SettingRow(
 }
 
 /**
+ * The OTHER app's LibreView Account ID (a UUID) — the Android mirror of iOS's
+ * account-ID field (GlucoseModel.libreViewAccountID). Folded both ways (the
+ * two Abbott apps) into the NFC candidate ladder. Only needed when the sensor
+ * was activated by the Libre app on another phone.
+ */
+@Composable
+private fun AccountIdField(value: String, onValueChange: (String) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "Other app's Account ID",
+                fontSize = 14.sp,
+                color = CluecoseColors.white(0.75f),
+                modifier = Modifier.weight(1f),
+            )
+            if (value.isNotEmpty()) {
+                Text(
+                    text = "clear",
+                    fontSize = 13.sp,
+                    color = CluecoseColors.GlowInRange,
+                    modifier = Modifier
+                        .padding(start = 10.dp)
+                        .clickable { onValueChange("") },
+                )
+            }
+        }
+        OutlinedTextField(
+            value = value,
+            onValueChange = { if (it.length <= 48) onValueChange(it) },
+            singleLine = true,
+            label = { Text("e.g. 2977dec2-492a-11ea-9702-0242ac110002", fontSize = 12.sp) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 6.dp),
+        )
+        Text(
+            text = "When the sensor was paired in the Libre app: the Account ID (a UUID) from its account page. Never sent anywhere.",
+            style = MaterialTheme.typography.labelSmall,
+            color = CluecoseColors.white(0.35f),
+            modifier = Modifier.padding(top = 4.dp),
+        )
+    }
+}
+
+/**
  * Free-form receiver ID field (little-endian hex, 8 digits) for the "sensor
- * bound to another install" case — the Android mirror of iOS's LibreView
- * Account ID field (GlucoseModel.needsReceiverID). The value is presented
- * FIRST by the NFC candidate ladder before this install's own accountless ID.
+ * bound to another Cluecose install" case — paste that phone's
+ * "Your receiver ID" value here and the tap takes the sensor over.
  */
 @Composable
 private fun ReceiverIdField(value: String, onValueChange: (String) -> Unit) {
@@ -379,7 +441,7 @@ private fun ReceiverIdField(value: String, onValueChange: (String) -> Unit) {
                 .padding(top = 6.dp),
         )
         Text(
-            text = "Only needed when the sensor was paired on another phone/install. 8 hex digits, little-endian.",
+            text = "When the sensor was paired in ANOTHER Cluecose phone: paste its “Your receiver ID” (8 hex digits) above.",
             style = MaterialTheme.typography.labelSmall,
             color = CluecoseColors.white(0.35f),
             modifier = Modifier.padding(top = 4.dp),

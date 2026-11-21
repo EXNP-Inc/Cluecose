@@ -144,6 +144,22 @@ class GlucoseViewModel
     fun ownerReceiverIdLEHex(): String =
         (repository as? RealGlucoseRepository)?.nfcOwnerReceiverIdLEHex.orEmpty()
 
+    /** Set the OTHER app's LibreView Account ID (a UUID) the sensor was
+     * activated with — folded both ways by the NFC ladder (iOS
+     * `libreViewAccountID`). Empty clears it. */
+    fun setOwnerAccountID(accountID: String?) {
+        (repository as? RealGlucoseRepository)?.nfcOwnerAccountID = accountID
+    }
+
+    /** The persisted owner account ID ("" when unset) — for the settings field. */
+    fun ownerAccountID(): String =
+        (repository as? RealGlucoseRepository)?.nfcOwnerAccountID.orEmpty()
+
+    /** This install's own receiver ID (LE hex) — for the "Your receiver ID"
+     * row another Cluecose install needs for a cross-phone takeover. */
+    fun ownReceiverIdLEHex(): String =
+        (repository as? RealGlucoseRepository)?.ownReceiverIdLEHex.orEmpty()
+
     /** Header unit toggle (mg/dL <-> mmol/L). */
     fun setUnit(unit: GlucoseUnit) {
         _state.update { it.copy(unit = unit) }
