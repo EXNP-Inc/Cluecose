@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array>
+		<string>com.dsikic.cluecose.linkkeeper</string>
+	</array>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
@@ -22,28 +26,25 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
-	<key>NSSupportsLiveActivities</key>
-	<true/>
 	<key>NFCReaderUsageDescription</key>
 	<string>Cluecose taps your sensor with NFC once to pair with it directly.</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Cluecose lets you photograph a meal so a model can estimate its nutrition.</string>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Cluecose connects to your sensor over Bluetooth so it can detect it, wake on its transmissions, and keep your readings fresh in the background.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Cluecose lets you photograph a meal so a model can estimate its nutrition.</string>
 	<key>NSHealthShareUsageDescription</key>
 	<string>Cluecose can read glucose from the Health app so you can view history from other sources and build a complete picture.</string>
 	<key>NSHealthUpdateUsageDescription</key>
 	<string>Cluecose writes your sensor readings to the Health app so they're available to you and any other app you choose.</string>
-	<key>BGTaskSchedulerPermittedIdentifiers</key>
-	<array>
-		<string>com.dsikic.cluecose.linkkeeper</string>
-	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>
 		<string>processing</string>
 		<string>fetch</string>
 		<string>remote-notification</string>
+		<string>bluetooth-peripheral</string>
 	</array>
 	<key>UILaunchScreen</key>
 	<dict/>

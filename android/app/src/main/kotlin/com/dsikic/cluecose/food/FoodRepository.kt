@@ -61,9 +61,13 @@ class FoodRepository(private val context: Context) {
         val json = try {
             String(Base64.decode(raw, Base64.NO_WRAP), Charsets.UTF_8)
         } catch (e: Exception) {
-            return emptyList()
+            return quarantineCorrupt(raw, "base64 decode failed")
         }
-        val decoded: List<FoodEntry> = FoodJson.decodeList(json)
+        val decoded: List<FoodEntry> = try {
+            FoodJson.decodeList(json)
+        } catch (e: Exception) {
+            return quarantineCorrupt(raw, "JSON decode failed: ${e.message}")
+        }
 
         val nowSec = System.currentTimeMillis() / 1000.0
         val cutoff = nowSec - RETENTION_DAYS * 86_400.0
@@ -76,6 +80,22 @@ class FoodRepository(private val context: Context) {
             save(kept)
         }
         return kept
+    }
+
+    /**
+     * A stored payload that fails to decode is MOVED to [CORRUPT_KEY] and
+     * reported as empty — the raw bytes are kept for recovery and the next
+     * save writes only the new list to the live key. (Without this, one
+     * corrupt byte would make every later add() persist `[] + newEntry`,
+     * wiping the whole food log.)
+     */
+    private fun quarantineCorrupt(raw: String, reason: String): List<FoodEntry> {
+        android.util.Log.w("FoodRepository", "entries payload corrupt ($reason) — quarantined under $CORRUPT_KEY (${raw.length} chars)")
+        prefs.edit()
+            .putString(CORRUPT_KEY, raw)
+            .remove(ENTRIES_KEY)
+            .apply()
+        return emptyList()
     }
 
     /** Persist the full entry list (JSON array → base64, like the BLE store). */
@@ -204,13 +224,19 @@ class FoodRepository(private val context: Context) {
             set(Calendar.MILLISECOND, 0)
         }
         val start = cal.timeInMillis / 1000.0
-        return start to (start + 86_400.0)
+        // Add a DAY on the Calendar (not a fixed 86 400 s) so a DST spring-
+        // forward / fall-back day — 23 or 25 hours long — still yields the
+        // correct next midnight. Matches iOS Calendar.isDate(inSameDayAs:).
+        cal.add(Calendar.DAY_OF_MONTH, 1)
+        return start to (cal.timeInMillis / 1000.0)
     }
 
     companion object {
         private const val PREFS_NAME = "cluecose"
         /** The cross-platform storage key (identical on the iOS port). */
         const val ENTRIES_KEY = "cluecose.food.entries"
+        /** Quarantine key for a payload that failed to decode (never overwritten). */
+        const val CORRUPT_KEY = "cluecose.food.entries.corrupt"
         /** Rolling retention window in days: entries older are dropped on load. */
         const val RETENTION_DAYS = 30
         private const val PHOTOS_DIR = "food/photos"

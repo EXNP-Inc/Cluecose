@@ -188,11 +188,14 @@ final class FoodLogModel: ObservableObject {
     }
 
     /// The most recent insight that has fired (for the watch push).
+    /// "Most recent" = the entry with the LATEST meal date that has an
+    /// insight — not the biggest spike.
     var latestInsightText: String? {
         entries
-            .compactMap(\.insight)
-            .sorted { ($0.peakMgdl - $0.baselineMgdl) < ($1.peakMgdl - $1.baselineMgdl) }
-            .last?.text
+            .filter { $0.insight != nil }
+            .max(by: { $0.date < $1.date })?
+            .insight?
+            .text
     }
 
     // MARK: Meal analytics state (per-meal blood-sugar insight)
@@ -627,14 +630,16 @@ final class FoodLogModel: ObservableObject {
         refresh()
     }
 
-    /// Remove EVERY meal entry (and their persisted state). Used by the
-    /// "start fresh" wipe. Photos on disk are left behind (harmless orphans);
-    /// the entries + their persisted JSON are gone.
+    /// Remove EVERY meal entry (and their persisted state + photo files).
+    /// Used by the "start fresh" wipe.
     func clearAll() {
-        let count = store.all().count
-        guard count > 0 else { return }
+        let entries = store.all()
+        guard !entries.isEmpty else { return }
+        for entry in entries {
+            store.deletePhotos(for: entry.id)
+        }
         store.persistAll([])
-        clog("FOOD: start-fresh — cleared \(count) meal(s)")
+        clog("FOOD: start-fresh — cleared \(entries.count) meal(s)")
         refresh()
     }
 

@@ -264,6 +264,9 @@ final class LibreDirectReader {
     /// BLE, authorizes, and starts streaming. On `nfcReceiverMismatch` the caller
     /// should retry with the ID the activating app used (LibreView account fold).
     func nfcPair(receiverID: UInt32, receiverIDSource: String) async throws {
+        // A previous forget() left `cancelled = true`; a deliberate new pair
+        // must clear it or the auto-reconnect loop stays dead afterwards.
+        cancelled = false
         setLink(false)
         isWorking = true
         nfcAwaiting = true
@@ -997,8 +1000,13 @@ final class LibreDirectReader {
 
     private func handlePacket(_ packet: DataPlaneDecodedPacket, receivedAt: Date) {
         let activationSeconds = state?.activationTimeSeconds
+        // Absolute date from the sensor activation epoch + lifeCount minutes.
+        // nil when activation time is unknown — the sample CANNOT be placed on
+        // the timeline, so it is skipped (the restore path drops such rows too).
+        // Falling back to `receivedAt` would misdate every undatable sample to
+        // "now", corrupting trend direction, stats windows, and the chart.
         func dateFor(lifeCount: UInt16) -> Date? {
-            guard let activationSeconds else { return receivedAt }
+            guard let activationSeconds else { return nil }
             return Date(timeIntervalSince1970: Double(activationSeconds) + Double(lifeCount) * 60)
         }
 
@@ -1006,11 +1014,9 @@ final class LibreDirectReader {
         case .realtimeGlucose(let reading):
             clog("DATA first realtime: lc=\(reading.lifeCount) mgdl=\(String(describing: reading.currentGlucoseMgDL)) valid=\(reading.isCurrentGlucoseValid)")
             if let mg = reading.currentGlucoseMgDL, mg > 0 {
-                record(
-                    lifeCount: reading.lifeCount,
-                    mg: mg,
-                    date: dateFor(lifeCount: reading.lifeCount) ?? receivedAt
-                )
+                if let date = dateFor(lifeCount: reading.lifeCount) {
+                    record(lifeCount: reading.lifeCount, mg: mg, date: date)
+                }
                 var s = state
                 s?.lastGlucoseLifeCount = reading.lifeCount
                 s?.lastGlucoseMgDL = mg
@@ -1024,23 +1030,17 @@ final class LibreDirectReader {
             // what tells the backfill wait when the burst is over).
             self.lastClinicalRecordAt = receivedAt
             self.clinicalRecordCount += 1
-            if let mg = record.currentGlucoseMgDL, mg > 0 {
-                self.record(
-                    lifeCount: record.lifeCount,
-                    mg: mg,
-                    date: dateFor(lifeCount: record.lifeCount) ?? receivedAt
-                )
+            if let mg = record.currentGlucoseMgDL, mg > 0,
+               let date = dateFor(lifeCount: record.lifeCount) {
+                self.record(lifeCount: record.lifeCount, mg: mg, date: date)
             }
 
         case .historicalReadingPage(let page):
             self.lastHistoricalPageAt = receivedAt
             for sample in page.samples {
-                if let mg = sample.glucoseMgDL, mg > 0 {
-                    record(
-                        lifeCount: sample.lifeCount,
-                        mg: mg,
-                        date: dateFor(lifeCount: sample.lifeCount) ?? receivedAt
-                    )
+                if let mg = sample.glucoseMgDL, mg > 0,
+                   let date = dateFor(lifeCount: sample.lifeCount) {
+                    record(lifeCount: sample.lifeCount, mg: mg, date: date)
                 }
             }
 
@@ -1087,10 +1087,15 @@ final class LibreDirectReader {
     }
 
     private func persistSamples(_ all: [UInt16: (mg: UInt16, date: Date)]) {
-        if let data = try? JSONEncoder().encode(
-            all.map { StoredSampleRow(lifeCount: $0.key, mgdl: $0.value.mg) }
-        ) {
+        do {
+            let data = try JSONEncoder().encode(
+                all.map { StoredSampleRow(lifeCount: $0.key, mgdl: $0.value.mg) }
+            )
             UserDefaults.standard.set(data, forKey: Self.samplesKey)
+        } catch {
+            // Surface a persistent persistence failure instead of silently
+            // losing the on-disk sample cache (samples stay in memory).
+            clog("LIBRE persistSamples failed: \(error.localizedDescription)")
         }
     }
 

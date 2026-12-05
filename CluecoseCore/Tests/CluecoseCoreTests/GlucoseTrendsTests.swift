@@ -323,3 +323,65 @@ final class GlucoseTrendsInvariantTests: XCTestCase {
         }
     }
 }
+
+// MARK: - Arrow regression (the sign-flip bug)
+
+/// Regression: `computeTrend` regresses value against TIME (oldest → newest),
+/// not age. A rising glucose series must yield a RISE arrow (and a falling
+/// series a FALL arrow) — the pre-fix age-based slope inverted every arrow.
+/// Samples arrive oldest → newest (the app's storage order).
+final class GlucoseTrendArrowTests: XCTestCase {
+
+    /// 8 samples, 5 min apart, oldest → newest, rising 100 → 135 mg/dL
+    /// (slope ≈ +1.0 mg/dL/min → rise band, between ±0.4 and ±1.2).
+    private func risingSamples() -> [GlucoseSample] {
+        let now = Date()
+        return (0..<8).map { i in
+            GlucoseSample(date: now.addingTimeInterval(Double(i - 7) * 300),
+                          mgdl: 100 + Double(i) * 5)
+        }
+    }
+
+    /// Mirror of [risingSamples] but falling (slope ≈ −1.0 mg/dL/min).
+    private func fallingSamples() -> [GlucoseSample] {
+        let now = Date()
+        return (0..<8).map { i in
+            GlucoseSample(date: now.addingTimeInterval(Double(i - 7) * 300),
+                          mgdl: 200 - Double(i) * 5)
+        }
+    }
+
+    func testRisingSeriesIsRiseNotFall() {
+        XCTAssertEqual(GlucoseAnalytics.computeTrend(from: risingSamples()), .rise)
+    }
+
+    func testFallingSeriesIsFallNotRise() {
+        XCTAssertEqual(GlucoseAnalytics.computeTrend(from: fallingSamples()), .fall)
+    }
+
+    /// A steep rise (>1.2 mg/dL/min) classifies as sharpRise, not rise.
+    func testSteepRiseIsSharpRise() {
+        let now = Date()
+        let steep = (0..<8).map { i in
+            GlucoseSample(date: now.addingTimeInterval(Double(i - 7) * 300),
+                          mgdl: 100 + Double(i) * 8)   // ≈ +1.6 mg/dL/min
+        }
+        XCTAssertEqual(GlucoseAnalytics.computeTrend(from: steep), .sharpRise)
+    }
+
+    func testFlatSeriesIsFlat() {
+        let now = Date()
+        let flat = (0..<8).reversed().map { i in
+            GlucoseSample(date: now.addingTimeInterval(Double(i) * -300), mgdl: 120)
+        }
+        XCTAssertEqual(GlucoseAnalytics.computeTrend(from: flat), .flat)
+    }
+
+    func testTooFewSamplesIsUnknown() {
+        let now = Date()
+        let two = [GlucoseSample(date: now, mgdl: 100),
+                   GlucoseSample(date: now.addingTimeInterval(-300), mgdl: 120)]
+        XCTAssertEqual(GlucoseAnalytics.computeTrend(from: two), .unknown)
+        XCTAssertEqual(GlucoseAnalytics.computeTrend(from: []), .unknown)
+    }
+}

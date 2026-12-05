@@ -404,7 +404,10 @@ class FoodViewModel
             } finally {
                 _state.update { it.copy(isEstimating = false) }
             }
-            apply(scaled(estimate, multiplier = values.portionMultiplier), entry)
+            // Fold the estimate INTO the entry (apply is a pure copy — the
+            // old code discarded its result, so a re-estimated meal saved
+            // with NULL nutrition).
+            entry = apply(scaled(estimate, multiplier = values.portionMultiplier), entry)
             entry = entry.copy(isEstimated = analysisSucceeded)
             // A fresh photo estimate may rename the meal (its own
             // description).
@@ -563,93 +566,6 @@ class FoodViewModel
             recomputeInsights(force = true)
         }
         return entries.size
-    }
-
-    // MARK: One-shot entry actions (card "Add meal" quick path)
-
-    /**
-     * Log a meal typed by hand: description → LLM estimate → stored entry
-     * (isEstimated=true). Throws if the estimate fails or is empty, so the
-     * sheet can fall back to manual value entry. (iOS `addManual`.)
-     */
-    suspend fun addManual(
-        description: String,
-        serving: String? = null,
-        context: String? = null,
-    ) {
-        _state.update { it.copy(isEstimating = true) }
-        try {
-            val request = NutritionPrompt.Request(
-                description = description,
-                serving = serving,
-                context = context,
-                mode = NutritionPrompt.Mode.MANUAL,
-                photoCount = 0,
-            )
-            val estimate = client.estimate(request)
-            var entry = FoodEntry(
-                id = newEntryId(),
-                dateEpochSeconds = System.currentTimeMillis() / 1000.0,
-                description = description,
-                serving = serving,
-                context = context,
-                source = FoodSource.MANUAL,
-                isEstimated = true,
-            )
-            entry = apply(estimate, entry)
-            store.add(entry)
-            refresh()
-            recomputeInsights(force = false)
-        } finally {
-            _state.update { it.copy(isEstimating = false) }
-        }
-    }
-
-    /**
-     * Log a meal from photos: vision LLM estimate → stored entry with the
-     * photos persisted under `food/photos`. The model's own description is
-     * used to prefill when the user left the description empty.
-     * (iOS `addPhoto`.)
-     */
-    suspend fun addPhoto(
-        description: String?,
-        serving: String? = null,
-        context: String? = null,
-        photos: List<ByteArray> = emptyList(),
-    ) {
-        _state.update { it.copy(isEstimating = true) }
-        try {
-            val text = description?.trim().orEmpty()
-            val request = NutritionPrompt.Request(
-                description = text.ifEmpty { "meal photo" },
-                serving = serving,
-                context = context,
-                mode = NutritionPrompt.Mode.PHOTO,
-                photoCount = photos.size,
-            )
-            val estimate = client.estimate(request, photos)
-            var entry = FoodEntry(
-                id = newEntryId(),
-                dateEpochSeconds = System.currentTimeMillis() / 1000.0,
-                description = estimate.description ?: text,
-                serving = serving,
-                context = context,
-                source = FoodSource.PHOTO,
-                isEstimated = true,
-            )
-            entry = apply(estimate, entry)
-            val names = mutableListOf<String>()
-            for ((i, raw) in photos.withIndex()) {
-                val jpeg = PhotoCompressor.toJpegBytes(raw) ?: continue
-                names.add(store.savePhoto(jpeg, entry.id, i))
-            }
-            entry = entry.copy(photoFileNames = names)
-            store.add(entry)
-            refresh()
-            recomputeInsights(force = false)
-        } finally {
-            _state.update { it.copy(isEstimating = false) }
-        }
     }
 
     /**

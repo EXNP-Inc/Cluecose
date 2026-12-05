@@ -29,7 +29,11 @@ final class WatchPusher: NSObject, WCSessionDelegate {
     /// How often (at most) to push, even if several samples land in a burst.
     private let minInterval: TimeInterval = 5
     private var lastPush: Date = .distantPast
-    private var pending = false
+    /// The most recent reading that was throttled (not yet pushed). Drained
+    /// by the next push attempt once the throttle window has passed, so a
+    /// burst never leaves the watch showing a stale value.
+    private var pendingPayload: [String: Any]?
+    private let pendingLock = NSLock()
 
     /// Set up the session. Idempotent; call once from the app model's start().
     func activate() {
@@ -56,12 +60,6 @@ final class WatchPusher: NSObject, WCSessionDelegate {
               foodCaffeine: Double? = nil,
               insightText: String? = nil) {
         guard WCSession.default.activationState == .activated else { return }
-        guard Date().timeIntervalSince(lastPush) >= minInterval else {
-            pending = true
-            return
-        }
-        lastPush = Date()
-        pending = false
 
         var ctx: [String: Any] = [
             "mgdl": mgdl,
@@ -78,11 +76,51 @@ final class WatchPusher: NSObject, WCSessionDelegate {
         if let foodSodium { ctx["foodSodium"] = foodSodium }
         if let foodCaffeine { ctx["foodCaffeine"] = foodCaffeine }
         if let insightText, !insightText.isEmpty { ctx["insightText"] = insightText }
+
+        pendingLock.lock()
+        if Date().timeIntervalSince(lastPush) < minInterval {
+            // Throttled: remember this as the latest payload to drain later
+            // (overwrites any older pending reading — newest wins).
+            pendingPayload = ctx
+            pendingLock.unlock()
+            scheduleDrain()
+            return
+        }
+        lastPush = Date()
+        pendingPayload = nil
+        pendingLock.unlock()
+
+        send(ctx)
+    }
+
+    /// Actually hand the context to WCSession.
+    private func send(_ ctx: [String: Any]) {
         do {
             try WCSession.default.updateApplicationContext(ctx)
         } catch {
             clog("WATCH push failed: \(error.localizedDescription)")
         }
+    }
+
+    /// One-shot timer that drains the pending (throttled) reading once the
+    /// throttle window has passed. Coalesced: only one timer is ever armed.
+    private var drainTimer: Timer?
+    private func scheduleDrain() {
+        pendingLock.lock()
+        guard drainTimer == nil else { pendingLock.unlock(); return }
+        let t = Timer.scheduledTimer(withTimeInterval: minInterval, repeats: false) { [weak self] _ in
+            guard let self else { return }
+            self.pendingLock.lock()
+            self.drainTimer = nil
+            let payload = self.pendingPayload
+            self.pendingPayload = nil
+            self.lastPush = Date()
+            self.pendingLock.unlock()
+            guard let payload else { return }
+            self.send(payload)
+        }
+        drainTimer = t
+        pendingLock.unlock()
     }
 
     // MARK: WCSessionDelegate

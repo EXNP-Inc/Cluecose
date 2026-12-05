@@ -552,9 +552,19 @@ object FoodJson {
         instance.encodeToString(listSerializer, entries)
 
     /** Decode a JSON-array string into entries (empty list on malformed input). */
+    /**
+     * Decode the stored JSON array. THROWS on malformed input — callers must
+     * not treat a decode failure as an empty log (that pattern silently wipes
+     * the whole food log on the next save). Use [tryDecodeList] when an empty
+     * fallback is intended.
+     */
     fun decodeList(json: String): List<FoodEntry> =
+        instance.decodeFromString(listSerializer, json)
+
+    /** [decodeList] with an empty-list fallback for genuinely-empty input. */
+    fun tryDecodeList(json: String): List<FoodEntry> =
         try {
-            instance.decodeFromString(listSerializer, json)
+            decodeList(json)
         } catch (e: Exception) {
             emptyList()
         }

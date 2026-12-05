@@ -928,7 +928,11 @@ class RealGlucoseRepository(
                 val reading = payload.reading
                 val mg = reading.currentGlucoseMgDL
                 if (mg != null && mg > 0) {
-                    record(reading.lifeCount, mg, dateFor(reading.lifeCount, receivedAt))
+                    // Skip when activation time is unknown: the sample can't be
+                    // placed on the timeline, and stamping it `receivedAt` would
+                    // misdate it to "now" (corrupting trend/stats/charts). The
+                    // restore path drops such rows too.
+                    dateFor(reading.lifeCount)?.let { record(reading.lifeCount, mg, it) }
                     updateState { it.copy(lastGlucoseLifeCount = reading.lifeCount, lastGlucoseMgDL = mg) }
                 }
             }
@@ -937,7 +941,7 @@ class RealGlucoseRepository(
                 val record = payload.record
                 val mg = record.currentGlucoseMgDL
                 if (mg != null && mg > 0) {
-                    this.record(record.lifeCount, mg, dateFor(record.lifeCount, receivedAt))
+                    dateFor(record.lifeCount)?.let { this.record(record.lifeCount, mg, it) }
                 }
             }
 
@@ -945,7 +949,7 @@ class RealGlucoseRepository(
                 for (sample in payload.page.samples) {
                     val mg = sample.glucoseMgDL
                     if (mg != null && mg > 0) {
-                        this.record(sample.lifeCount, mg, dateFor(sample.lifeCount, receivedAt))
+                        dateFor(sample.lifeCount)?.let { this.record(sample.lifeCount, mg, it) }
                     }
                 }
             }
@@ -985,9 +989,13 @@ class RealGlucoseRepository(
         emit(Event.Samples(rows))
     }
 
-    /** lifeCount → absolute date from the activation epoch (receivedAt fallback). */
-    private fun dateFor(lifeCount: Int, receivedAt: Long): Long {
-        val activation = state?.activationTimeSeconds ?: return receivedAt
+    /**
+     * lifeCount → absolute date from the activation epoch, or null when the
+     * activation time is unknown (the sample can't be placed — callers skip
+     * it rather than misdate it to `receivedAt`).
+     */
+    private fun dateFor(lifeCount: Int): Long? {
+        val activation = state?.activationTimeSeconds ?: return null
         return activation.toLong() * 1000 + lifeCount.toLong() * 60_000
     }
 

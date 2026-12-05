@@ -145,7 +145,15 @@ class DataPlaneNotificationAssembler {
      */
     @Synchronized
     fun feed(fragment: ByteArray, channel: DataPlaneChannel): ByteArray? {
-        if (channel != DataPlaneChannel.GLUCOSE_DATA) return fragment
+        if (channel != DataPlaneChannel.GLUCOSE_DATA) {
+            // A different channel's fragment can never complete a glucose
+            // prefix — drop any stranded buffer instead of mis-pairing it.
+            // (If a 15 B prefix arrived and its suffix was dropped, keeping
+            // it would corrupt the NEXT frame; discard and let the stream
+            // resync on the next real frame.)
+            glucosePrefix = null
+            return fragment
+        }
 
         val prefix = glucosePrefix
         if (prefix != null) {

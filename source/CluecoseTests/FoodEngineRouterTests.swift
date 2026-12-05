@@ -4,9 +4,10 @@
 //
 //  The engine switch's routing contract (docs/foundation-models-eval-plan.md
 //  §6): the choice is persisted, "remote" goes straight to the endpoint,
-//  "on-device" tries the on-phone model and falls back to remote when it
-//  can't, and "off" returns an empty (never fabricated) estimate. Engines
-//  are injected, so this is pure — no model, no network.
+//  "on-device" tries the on-phone model and — when it can't — falls back to
+//  the LOCAL empty estimate (the meal never leaves the phone on this choice),
+//  and "off" returns an empty (never fabricated) estimate. Engines are
+//  injected, so this is pure — no model, no network.
 //
 
 import XCTest
@@ -86,29 +87,22 @@ final class FoodEngineRouterTests: XCTestCase {
         XCTAssertEqual(remote.calls, 0)
     }
 
-    /// "on-device" falls back to remote when the on-phone model fails
-    /// (unavailable device, text-only photo on 26.x, guardrail, …).
-    func testOnDeviceFallsBackToRemoteOnFailure() async {
+    /// "on-device" NEVER falls through to remote: when the on-phone model
+    /// fails (unavailable device, text-only photo on 26.x, guardrail, …),
+    /// the meal stays local — an empty (never fabricated) estimate — because
+    /// the user explicitly chose on-device. Uploading the photo to the remote
+    /// endpoint would violate that choice.
+    func testOnDeviceFallsBackToLocalEmptyEstimateOnFailure() async {
         let remote = StubEstimator(estimate: NutritionPrompt.Estimate(caloriesKcal: 222))
         let router = FoodEngineRouter(onDevice: failing, remote: remote)
         FoodEngineRouter.choice = .onDevice
         let est = try! await router.estimate(request, photos: [])
-        XCTAssertEqual(est.caloriesKcal, 222)
-        XCTAssertEqual(remote.calls, 1)
-    }
-
-    /// When BOTH engines fail, the router's catch in FoodLogModel would
-    /// produce an empty estimate — the router itself propagates the throw
-    /// (the model owns the "never fabricate" guarantee, as today).
-    func testThrowsWhenBothEnginesFail() async {
-        let router = FoodEngineRouter(onDevice: failing, remote: failing)
-        FoodEngineRouter.choice = .onDevice
-        do {
-            _ = try await router.estimate(request, photos: [])
-            XCTFail("expected a throw when both engines fail")
-        } catch {
-            // expected
-        }
+        // Local empty estimate: description kept, nutrients blank, remote
+        // never called (no upload).
+        XCTAssertEqual(est.description, "two slices of toast with butter")
+        XCTAssertNil(est.caloriesKcal)
+        XCTAssertNil(est.carbsG)
+        XCTAssertEqual(remote.calls, 0)
     }
 
     /// "off" returns an estimate with the meal's own description but BLANK

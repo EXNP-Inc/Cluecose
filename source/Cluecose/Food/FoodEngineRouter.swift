@@ -11,9 +11,9 @@
 //
 //  Policy (per docs/foundation-models-eval-plan.md §6):
 //  • "On-device"  → try AFM; if the model is unavailable on this device or
-//    the call fails, fall through to the remote engine, then to the
-//    never-invent-values empty estimate. Remote stays the safety net, not
-//    the requirement.
+//    the call fails, fall through to the never-invent-values LOCAL empty
+//    estimate. The meal (text AND photos) NEVER leaves the phone on this
+//    choice — that is what "On-device" means to the user.
 //  • "Remote"     → straight to the endpoint (today's behavior).
 //  A fresh install defaults to "Remote" — the bundled key + endpoint is the
 //  proven engine; the user opts into the on-device path from Settings.
@@ -113,11 +113,13 @@ final class FoodEngineRouter: FoodEstimating, @unchecked Sendable {
                 clog("FOOD: estimating on-device (Apple Intelligence) — \(request.description.prefix(40))")
                 return try await onDevice.estimate(request, photos: photos)
             } catch {
-                // On-device can't do this (unavailable device, text-only 26.x
-                // photo, guardrail, rate limit). Try remote before giving up —
-                // it handles photos on all versions and has the built-in key.
-                clog("FOOD: on-device estimate failed (\(error.localizedDescription)) — falling back to remote")
-                return try await remote.estimate(request, photos: photos)
+                // The user picked "On-device" — that choice means photos and
+                // meal text NEVER leave the phone, so a failed on-device call
+                // falls through to the LOCAL empty estimate (manual entry),
+                // never to the remote engine. (The old remote fall-through
+                // uploaded the meal photo despite the explicit choice.)
+                clog("FOOD: on-device estimate failed (\(error.localizedDescription)) — falling back to the local empty estimate (no upload, per the On-device choice)")
+                return fallbackEstimateFor(request)
             }
         }
     }

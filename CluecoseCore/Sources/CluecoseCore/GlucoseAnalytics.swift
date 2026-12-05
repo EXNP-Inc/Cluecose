@@ -249,7 +249,13 @@ extension GlucoseAnalytics {
         let recent = samples.filter { now.timeIntervalSince($0.date) <= 35 * 60 }
         guard recent.count >= 3 else { return .unknown }
         let n = Double(recent.count)
-        let ts = recent.map { now.timeIntervalSince($0.date) }
+        // Regress value against TIME (oldest → newest), not age: t = minutes
+        // since the earliest sample, so slope is d(glucose)/dt in mg/dL per
+        // MINUTE and a rising reading is positive. (Age-based t grows
+        // backwards and would invert every arrow — the Android port sign-
+        // flips for exactly this reason.) Samples arrive oldest → newest.
+        let t0 = recent.first!.date          // oldest
+        let ts = recent.map { $0.date.timeIntervalSince(t0) / 60.0 }
         let vs = recent.map(\.mgdl)
         let meanT = ts.reduce(0, +) / n
         let meanV = vs.reduce(0, +) / n

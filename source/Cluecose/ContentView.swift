@@ -852,7 +852,7 @@ struct SettingsSheet: View {
                       systemImage: FoodEngineRouter.onDeviceAvailable ? "checkmark.seal.fill" : "exclamationmark.triangle.fill")
                     .font(.caption)
                     .foregroundStyle(FoodEngineRouter.onDeviceAvailable ? .green : .orange)
-                Text("Text and photos are estimated entirely on this phone (Apple Intelligence) — nothing is sent anywhere. If it can't be used, Cluecose falls back to the remote endpoint automatically.")
+                Text("Text and photos are estimated entirely on this phone (Apple Intelligence) — nothing is sent anywhere. If it can't be used, the meal saves with empty nutrition rows for manual entry; it is never sent to a server.")
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             } else if engineChoice == .remote {

@@ -60,11 +60,26 @@ final class FoodLogStore {
         load()
     }
 
+    /// Key the corrupt payload is quarantined under (never overwritten by a
+    /// later save, so a bad decode can't silently destroy the log).
+    static let corruptEntriesKey = "cluecose.food.entries.corrupt"
+
     /// Load entries from UserDefaults, applying the 30-day rolling retention
     /// (dropped entries are removed from disk too — their photos included).
+    ///
+    /// A payload that fails to DECODE is quarantined under
+    /// `cluecose.food.entries.corrupt` and reported as empty — the raw bytes
+    /// are kept for recovery and the next `save` writes only the new list to
+    /// the live key. (Without this, one corrupt byte would make every later
+    /// add() persist `[] + newEntry`, wiping the whole log.)
     private func load() -> [FoodEntry] {
-        guard let data = defaults.data(forKey: Self.entriesKey),
-              let decoded = try? JSONDecoder().decode([FoodEntry].self, from: data) else {
+        guard let data = defaults.data(forKey: Self.entriesKey) else {
+            return []
+        }
+        guard let decoded = try? JSONDecoder().decode([FoodEntry].self, from: data) else {
+            // Corrupt payload: quarantine it, never overwrite it blindly.
+            defaults.set(data, forKey: Self.corruptEntriesKey)
+            NSLog("FOOD: entries payload failed to decode — quarantined under \(Self.corruptEntriesKey) (\(data.count) bytes)")
             return []
         }
         let cutoff = Date().addingTimeInterval(-Double(Self.retentionDays) * 86_400)
