@@ -39,7 +39,9 @@ struct FoodLogSheet: View {
         case photo = "Photo"
         var id: String { rawValue }
     }
-    @State private var mode: Mode = .type
+    /// When created from the camera shortcut, open directly in photo mode.
+    var startInPhotoMode: Bool = false
+    @State private var mode: Mode = .photo
 
     // MARK: Fields
 
@@ -115,6 +117,13 @@ struct FoodLogSheet: View {
                     .pickerStyle(.segmented)
                 }
 
+                // Photos section is at the TOP in photo mode (before text
+                // fields) so the camera button is immediately visible — no
+                // scrolling needed.
+                if mode == .photo {
+                    photosSection
+                }
+
                 Section("About this meal") {
                     TextField("What did you eat?", text: $descriptionText)
                         .autocorrectionDisabled(false)
@@ -135,10 +144,6 @@ struct FoodLogSheet: View {
                     Text("What the camera can't know: portion, brand, preparation, hidden ingredients.")
                         .font(.caption)
                         .foregroundStyle(.secondary)
-                }
-
-                if mode == .photo {
-                    photosSection
                 }
 
                 portionSection
@@ -730,9 +735,12 @@ final class CameraControllerVC: UIViewController {
                 return
             }
             self.session.startRunning()
-            // Mark the session live ONLY after startRunning() returns — the
-            // shutter guards its capture on this flag (see tappedShutter).
-            self.sessionRunning = true
+            // Mark the session live only after a full run-loop cycle so the
+            // photo output's internal state is settled (startRunning is async;
+            // the output isn't ready to capture the instant it returns).
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                self.sessionRunning = true
+            }
             DispatchQueue.main.async {
                 self.captionLabel?.text = "Point at your meal, then tap the shutter."
                 let layer = AVCaptureVideoPreviewLayer(session: self.session)
@@ -774,14 +782,13 @@ final class CameraControllerVC: UIViewController {
     }
 
     @objc private func tappedShutter() {
-        // The session must be fully live before `capturePhoto` is safe: AV
-        // Foundation raises an uncaught ObjC exception (→ abort) if the photo
-        // output is asked to capture while the session is still starting or
-        // has stopped. `configured` flips true before `startRunning()`
-        // completes, so guard on `sessionRunning` (set only after the session
-        // queue finishes starting it). A tap in that window is politely
-        // ignored with a nudge instead of crashing.
-        guard configured, sessionRunning else {
+        // The session must be fully live before `capturePhoto` is safe:
+        // AVFoundation raises an uncaught ObjC exception (→ abort) if the
+        // output is asked to capture while the session is still starting.
+        // Check BOTH our manual flag AND the session's own isRunning (the
+        // ground truth). The flag has a 0.3 s settle delay after startRunning
+        // to let the output negotiate its format.
+        guard configured, sessionRunning, session.isRunning else {
             captionLabel?.text = "Camera is still getting ready — try again in a moment."
             return
         }
@@ -795,10 +802,15 @@ final class CameraControllerVC: UIViewController {
         captureInFlight = true
         let settings = AVCapturePhotoSettings()
         settings.photoQualityPrioritization = .quality
-        // Belt-and-suspenders: even with the guard above, never let an
-        // AVFoundation capture exception escape into the run loop and abort
-        // the app. (ObjC exceptions can't be caught in Swift `do/catch`, but
-        // the guard above removes the only path that raised one.)
+        // Verify the photo output has a connection with an active format
+        // before capturing. If not, the output will throw.
+        guard let connection = photoOutput.connection(with: .video),
+              connection.isActive,
+              photoOutput.availablePhotoCodecTypes.contains(.jpeg) else {
+            captionLabel?.text = "Camera not ready — try again."
+            captureInFlight = false
+            return
+        }
         photoOutput.capturePhoto(with: settings, delegate: self)
     }
 
