@@ -111,6 +111,18 @@ struct ContentView: View {
     /// to open that card's detail sheet automatically. A no-op in normal use —
     /// the argument is never set outside the XCUITest runner.
     private func applyCardDetailTestHook() {
+        // AIF-67 companion hook: `-cluecose.foodPhotoTest` opens the food
+        // sheet directly in photo mode (the camera shortcut path), so the
+        // camera flow can be driven deterministically in UI tests.
+        if ProcessInfo.processInfo.arguments.contains("-cluecose.foodPhotoTest") {
+            clog("TESTHOOK: opening food sheet in photo mode")
+            Task { @MainActor in
+                foodSheetEntry = nil
+                foodSheetStartInPhoto = true
+                showFoodSheet = true
+            }
+            return
+        }
         // The hook is passed as `-cluecose.cardDetailTest <kind>` (space) or
         // `-cluecose.cardDetailTest=<kind>` (equals); the key carries the dash.
         let key = "-cluecose.cardDetailTest"
@@ -219,10 +231,16 @@ struct ContentView: View {
                 Button {
                     withAnimation(.snappy) { model.unit = u }
                 } label: {
-                    Text(u.rawValue)
+                    // Short captions on the header toggle only ("mg" / "mmol");
+                    // the full "mg/dL" / "mmol/L" labels are used everywhere
+                    // else (settings, charts). The long raw values made the
+                    // toggle wide enough to squeeze the logo text on small
+                    // devices. layoutPriority keeps the toggle from being the
+                    // side that gets compressed.
+                    Text(u.shortCaption)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(model.unit == u ? .black : .white.opacity(0.7))
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 9)
                         .padding(.vertical, 7)
                         .background {
                             if model.unit == u {
@@ -235,6 +253,8 @@ struct ContentView: View {
         }
         .padding(3)
         .background(.ultraThinMaterial, in: Capsule())
+        .layoutPriority(1)
+        .fixedSize()
     }
 
     // MARK: Pairing card (first run / takeover)

@@ -11,6 +11,17 @@ public enum GlucoseUnit: String, CaseIterable, Sendable {
     case mgdl = "mg/dL"
     case mmol = "mmol/L"
 
+    /// Compact captions for the header unit toggle only ("mg" / "mmol"). The
+    /// full `rawValue` ("mg/dL" / "mmol/L") is used everywhere else; the long
+    /// forms made the header toggle wide enough to squeeze the logo text on
+    /// small devices.
+    public var shortCaption: String {
+        switch self {
+        case .mgdl: return "mg"
+        case .mmol: return "mmol"
+        }
+    }
+
     /// 1 mmol/L glucose == 18.016 mg/dL
     public func format(fromMgdl mgdl: Double) -> String {
         switch self {

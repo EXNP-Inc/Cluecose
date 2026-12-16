@@ -648,6 +648,10 @@ final class CameraControllerVC: UIViewController {
         let shutter = UIButton(type: .system)
         shutter.setImage(UIImage(systemName: "circle.fill"), for: .normal)
         shutter.tintColor = .white
+        // Accessibility identifier so UI tests can tap the exact control
+        // (the 2026-12-16 crash path) instead of guessing coordinates.
+        shutter.accessibilityIdentifier = "camera.shutter"
+        shutter.accessibilityLabel = "Shutter"
         shutter.translatesAutoresizingMaskIntoConstraints = false
         shutter.addTarget(self, action: #selector(tappedShutter), for: .touchUpInside)
         bar.addSubview(shutter)
@@ -801,17 +805,36 @@ final class CameraControllerVC: UIViewController {
         }
         captureInFlight = true
         let settings = AVCapturePhotoSettings()
-        settings.photoQualityPrioritization = .quality
-        // Verify the photo output has a connection with an active format
-        // before capturing. If not, the output will throw.
-        guard let connection = photoOutput.connection(with: .video),
-              connection.isActive,
-              photoOutput.availablePhotoCodecTypes.contains(.jpeg) else {
-            captionLabel?.text = "Camera not ready — try again."
+        // AIF-67 ROOT CAUSE (found 2026-12-16 via the CameraGuard log on the
+        // device): AVCapturePhotoOutput's maxPhotoQualityPrioritization defaults
+        // to .balanced. Setting settings.photoQualityPrioritization = .quality
+        // above that ceiling makes -[AVCapturePhotoOutput
+        // capturePhotoWithSettings:delegate:] THROW
+        // NSInvalidArgumentException("... must not be higher than
+        // self.maxPhotoQualityPrioritization") — on EVERY capture, which is why
+        // no session-state guard ever stopped the crash. Clamp to the ceiling
+        // the output actually reports (fast → quality), so the request is
+        // always valid; the trampoline below remains as a last-resort net.
+        // (The enum isn't Comparable, so compare raw values: fast=0 < balanced=1
+        // < quality=2. Clamping to the ceiling keeps the request valid.)
+        let wanted = AVCapturePhotoOutput.QualityPrioritization.quality
+        let ceiling = photoOutput.maxPhotoQualityPrioritization
+        settings.photoQualityPrioritization = wanted.rawValue <= ceiling.rawValue ? wanted : ceiling
+
+        // AIF-67 root-cause guard + hard safety net. AVCapturePhotoOutput
+        // reports "not ready" by THROWING an ObjC exception (→ abort), which
+        // Swift's do/catch cannot intercept. Even with the pre-checks above,
+        // AVFoundation can still throw on a state we can't enumerate, so the
+        // capture is wrapped in the ObjC @try/@catch trampoline (CameraGuard):
+        // a throw becomes a caught error + a caption instead of a crash.
+        // Verified empirically: NSSetUncaughtExceptionHandler does NOT prevent
+        // the abort; a local @try/@catch DOES.
+        if let err = ccPerformGuarded({
+            self.photoOutput.capturePhoto(with: settings, delegate: self)
+        }) {
             captureInFlight = false
-            return
+            captionLabel?.text = "Couldn't take the photo (\(err.localizedDescription)). Try again, or choose from the library."
         }
-        photoOutput.capturePhoto(with: settings, delegate: self)
     }
 
     private func stopSession() {
