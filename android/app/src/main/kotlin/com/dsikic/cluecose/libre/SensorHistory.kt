@@ -166,7 +166,18 @@ object SensorHistoryStore {
      * the same single-entry seed.
      */
     fun seedFromCurrentPairingIfAbsent(file: File, currentSerial: String?) {
-        if (file.exists()) return // a record (even an empty one) already exists
+        // A VALID record already exists (even an empty one) → never seed.
+        // Malformed content is treated as absent (O7) → seed below.
+        if (file.exists()) {
+            val text = try {
+                file.readText()
+            } catch (_: Exception) {
+                null
+            }
+            val valid = text != null &&
+                text.trim().startsWith("v${SensorHistoryRecord.VERSION};")
+            if (valid) return
+        }
         val serial = currentSerial?.trim()
         if (serial.isNullOrEmpty()) return
         save(file, SensorHistoryRecord(listOf(serial)))

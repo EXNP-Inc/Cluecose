@@ -36,16 +36,16 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
+    <!-- AIF-69: backup RE-ENABLED with strictly scoped rules (see
+         res/xml/backup_rules.xml + res/xml/data_extraction_rules.xml):
+         ONLY files/sensor_history.json (the secret-free pairing-history
+         record) is eligible for Auto Backup / D2D transfer. The shared
+         "cluecose" prefs (Phase-5 raw key, BLE PIN, samples, food log,
+         LLM config incl. API key) are excluded — the 5d320b1 "backup
+         leak" fix stays in effect; include-only rules exclude everything
+         not named. -->
     <application
         android:name=".CluecoseApp"
-        <!-- AIF-69: backup RE-ENABLED with strictly scoped rules (see
-             res/xml/backup_rules.xml + res/xml/data_extraction_rules.xml):
-             ONLY files/sensor_history.json (the secret-free pairing-history
-             record) is eligible for Auto Backup / D2D transfer. The shared
-             "cluecose" prefs (Phase-5 raw key, BLE PIN, samples, food log,
-             LLM config incl. API key) are excluded — the 5d320b1 "backup
-             leak" fix stays in effect; include-only rules exclude everything
-             not named. -->
         android:allowBackup="true"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
