@@ -604,6 +604,9 @@ final class CameraControllerVC: UIViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
+        // Controls first; the preview layer is inserted BELOW them once the
+        // session starts (see configureSession). Adding it last would cover
+        // the whole view — including the shutter bar — and swallow every tap.
         configureUI()
         requestAccessThenConfigure()
     }
@@ -721,7 +724,11 @@ final class CameraControllerVC: UIViewController {
                 let layer = AVCaptureVideoPreviewLayer(session: self.session)
                 layer.videoGravity = .resizeAspectFill
                 layer.frame = self.view.bounds
-                self.view.layer.addSublayer(layer)
+                // Insert at index 0: the preview must sit UNDER the shutter
+                // bar and caption (added in configureUI). addSublayer put it
+                // on top, so the black preview hid the shutter button and
+                // ate every tap — "no shutter button" with a working camera.
+                self.view.layer.insertSublayer(layer, at: 0)
                 self.previewLayer = layer
             }
         }
