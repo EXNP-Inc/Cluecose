@@ -86,8 +86,15 @@ final class FoodLogStore {
         let kept = decoded.filter { $0.date >= cutoff }
         if kept.count != decoded.count {
             // Prune: drop the expired entries (and their photo files).
+            // Inline deletion here: going through `deletePhotos(for:)` would
+            // call `photoFileNames(for:)` → `load()` → back into this prune
+            // path — infinite recursion that crashed the app on launch the
+            // first time an entry with photos aged past the retention window.
+            // (`photoFileNames` is a `String` field; no lookup needed.)
             for dropped in decoded where dropped.date < cutoff {
-                deletePhotos(for: dropped.id)
+                for name in dropped.photoFileNames {
+                    try? FileManager.default.removeItem(at: photoURL(name))
+                }
             }
             save(kept)
         }

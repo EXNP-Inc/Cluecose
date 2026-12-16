@@ -565,3 +565,57 @@ final class FoodLogDayBrowseTests: XCTestCase {
         XCTAssertEqual(model.selectedDay, today, "a second tick in the same day is a no-op")
     }
 }
+
+// MARK: - Retention prune (the launch crash)
+
+/// The crash: an entry with photos aging past the 30-day window made
+/// `load()` → `deletePhotos(for:)` → `photoFileNames(for:)` → `load()`…
+/// recurse until the stack guard segfaulted the app on launch (device crash
+/// reports 2026-12-15). The prune must delete the files inline, without
+/// re-entering `load()`.
+final class FoodLogRetentionTests: XCTestCase {
+
+    private var suiteName: String!
+    private var defaults: UserDefaults!
+
+    override func setUp() {
+        super.setUp()
+        suiteName = "cluecose.foodlogretention.tests.\(UUID().uuidString)"
+        defaults = UserDefaults(suiteName: suiteName)
+        defaults?.removePersistentDomain(forName: suiteName)
+    }
+
+    override func tearDown() {
+        defaults?.removePersistentDomain(forName: suiteName)
+        defaults = nil
+        super.tearDown()
+    }
+
+    func testExpiredEntryWithPhotosIsPrunedWithoutCrashing() throws {
+        let store = FoodLogStore(defaults: defaults!)
+
+        // Persist one expired entry (with photos) and one fresh entry under
+        // the store's own key, as production would.
+        let expired = FoodEntry(id: "expired-entry",
+                                dateEpochSeconds: Date().addingTimeInterval(-40 * 86_400).timeIntervalSince1970,
+                                description: "old lunch",
+                                photoFileNames: ["expired-entry_0.jpg", "expired-entry_1.jpg"])
+        let fresh = FoodEntry(id: "fresh-entry",
+                              dateEpochSeconds: Date().timeIntervalSince1970,
+                              description: "today's lunch",
+                              photoFileNames: ["fresh-entry_0.jpg"])
+        let data = try JSONEncoder().encode([expired, fresh])
+        defaults!.set(data, forKey: FoodLogStore.entriesKey)
+
+        // `all()` runs the prune path. Before the fix this recursed until the
+        // stack guard segfaulted; it must now return cleanly.
+        let kept = store.all()
+        XCTAssertEqual(kept.count, 1, "only the fresh entry survives the prune")
+        XCTAssertEqual(kept.first?.id, "fresh-entry")
+
+        // The pruned set is persisted (a second load is a cheap no-op).
+        let second = store.all()
+        XCTAssertEqual(second.count, 1)
+        XCTAssertEqual(second.first?.id, "fresh-entry")
+    }
+}

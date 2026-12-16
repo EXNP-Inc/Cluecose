@@ -74,8 +74,18 @@ class FoodRepository(private val context: Context) {
         val kept = decoded.filter { it.dateEpochSeconds >= cutoff }
         if (kept.size != decoded.size) {
             // Prune: drop the expired entries (and their photo files).
+            // Inline deletion here: going through `deletePhotos` would call
+            // `load()` again → back into this prune path — infinite recursion
+            // that crashed the app on launch the first time an entry with
+            // photos aged past the retention window (same bug as the iOS
+            // `FoodLogStore`, fixed 2026-12-15). `photoFileNames` is a plain
+            // field; no lookup needed.
             for (dropped in decoded) {
-                if (dropped.dateEpochSeconds < cutoff) deletePhotos(dropped.id)
+                if (dropped.dateEpochSeconds < cutoff) {
+                    for (name in dropped.photoFileNames) {
+                        photoFile(name).delete()
+                    }
+                }
             }
             save(kept)
         }
