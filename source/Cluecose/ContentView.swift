@@ -701,35 +701,51 @@ struct SettingsSheet: View {
                             .accessibilityIdentifier("recentSensorsEmpty")
                     } else {
                         ForEach(Array(model.sensorHistory.enumerated()), id: \.offset) { _, serial in
-                            Button {
-                                UIPasteboard.general.string = serial
-                                copiedSerial = serial
-                            } label: {
-                                HStack(spacing: 8) {
-                                    Text(serial)
-                                        .font(.body)
-                                        .foregroundStyle(.primary)
-                                    Spacer()
-                                    if serial == model.sensorName {
-                                        Text("Current")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(.black)
-                                            .padding(.horizontal, 8)
-                                            .padding(.vertical, 3)
-                                            .background(Color(red: 0.35, green: 0.95, blue: 0.65), in: Capsule())
-                                    } else if copiedSerial == serial {
-                                        Text("Copied")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    } else {
-                                        Image(systemName: "doc.on.doc")
-                                            .font(.caption)
-                                            .foregroundStyle(.secondary)
-                                    }
+                            // The row content itself carries the tap. A Button as
+                            // the direct List-row root silently swallows XCUITest
+                            // taps on iOS 26 (verified: the accessibility element
+                            // is hittable/enabled, taps are delivered, the action
+                            // never runs — while sibling List-row Buttons such as
+                            // "Forget sensor" in the same sheet fire fine). The
+                            // row-as-HStack-with-onTapGesture form fires reliably
+                            // under XCUITest; .accessibilityAction keeps the row
+                            // a real button for VoiceOver and for tests that
+                            // activate via accessibility.
+                            HStack(spacing: 8) {
+                                Text(serial)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
+                                Spacer()
+                                if serial == model.sensorName {
+                                    Text("Current")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.black)
+                                        .padding(.horizontal, 8)
+                                        .padding(.vertical, 3)
+                                        .background(Color(red: 0.35, green: 0.95, blue: 0.65), in: Capsule())
+                                } else if copiedSerial == serial {
+                                    Text("Copied")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                } else {
+                                    Image(systemName: "doc.on.doc")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
                             }
-                            .buttonStyle(.plain)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                UIPasteboard.general.string = serial
+                                copiedSerial = serial
+                            }
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityLabel(serial)
                             .accessibilityIdentifier("recentSensor.\(serial)")
+                            .accessibilityAction {
+                                UIPasteboard.general.string = serial
+                                copiedSerial = serial
+                            }
                             .task(id: copiedSerial == serial ? serial : nil) {
                                 guard copiedSerial == serial else { return }
                                 try? await Task.sleep(nanoseconds: 1_600_000_000)

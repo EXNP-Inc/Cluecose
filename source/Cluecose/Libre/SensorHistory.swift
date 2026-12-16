@@ -63,7 +63,7 @@ struct SensorHistoryRecord: Equatable, Codable {
         var list = serials
         list.removeAll { $0 == s }
         list.insert(s, at: 0)
-        return SensorHistoryRecord(serials: Array(list.prefix(limit)))
+        return SensorHistoryRecord(serials: Array(list.prefix(SensorHistoryRecord.limit)))
     }
 
     /// Merge a record that arrived later from a restore (O9/M4): newest-first

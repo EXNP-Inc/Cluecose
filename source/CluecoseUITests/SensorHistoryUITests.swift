@@ -119,6 +119,10 @@ final class SensorHistoryUITests: XCTestCase {
         row("TEST0004").tap()
         let copied = app.staticTexts["Copied"]
         XCTAssertTrue(copied.waitForExistence(timeout: 3), "Copy confirmation did not appear")
+        // The confirmation is transient (~1.6s); after it clears the row shows
+        // the copy affordance again.
+        XCTAssertTrue(copied.waitForNonExistence(timeout: 5),
+                      "Copied confirmation never cleared — transient state stuck")
     }
 
     /// AC5/O5 (empty state): an unpaired install (no history, demo off) shows
