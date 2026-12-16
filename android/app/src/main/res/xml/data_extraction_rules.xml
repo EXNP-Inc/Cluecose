@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AIF-69: data extraction rules for API 31+ (android:dataExtractionRules).
+
+  Both transfer channels are scoped identically to the legacy backup rules:
+    • cloud-backup     — Google Drive (device-to-cloud) backups
+    • device-transfer  — Android 12+ device-to-device (D2D) migration
+
+  Include-only rules: EVERYTHING not listed here is excluded on both
+  channels. The sole eligible entry is the secret-free pairing-history
+  record (`files/sensor_history.json`).
+
+  Deliberately NOT extracted (5d320b1 "backup leak" fix stays in effect):
+  the shared "cluecose" SharedPreferences file — Phase-5 raw key, BLE PIN,
+  glucose samples, food log, LLM API key. Glucose data, tokens and
+  credentials never ride the backup; restore never restores them.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="sensor_history.json" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="sensor_history.json" />
+    </device-transfer>
+</data-extraction-rules>

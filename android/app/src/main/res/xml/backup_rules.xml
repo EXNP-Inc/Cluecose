@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  AIF-69: Auto Backup scope for API < 31 (android:fullBackupContent).
+
+  Include-only rules: EVERYTHING not listed here is excluded from the
+  backup. The sole eligible entry is the secret-free pairing-history
+  record (last 5 paired sensor serials, `files/sensor_history.json`,
+  path relative to the app's files directory).
+
+  Deliberately NOT backed up (5d320b1 "backup leak" fix stays in
+  effect): the shared "cluecose" SharedPreferences file — it holds the
+  Phase-5 raw key, BLE PIN, glucose samples, food log and the LLM API
+  key. Glucose data, tokens and credentials never ride the backup.
+-->
+<full-backup-content>
+    <include domain="file" path="sensor_history.json" />
+</full-backup-content>

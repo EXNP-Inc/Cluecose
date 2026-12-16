@@ -38,6 +38,14 @@ interface GlucoseRepository {
 
         data class Samples(val samples: List<GlucoseSample>) : Event
         data class NfcAwaiting(val awaiting: Boolean) : Event
+
+        /**
+         * AIF-69: the pairing history (last 5 serials, newest first) after a
+         * GENUINE pairing success. Display-only; the Settings "Recent
+         * sensors" section renders it. Emitted only from
+         * RealGlucoseRepository.nfcPairConnect (the fresh-activation path).
+         */
+        data class SensorHistory(val serials: List<String>) : Event
     }
 
     var listener: Listener
@@ -87,7 +95,14 @@ class GlucoseViewModel
      */
     val repository: GlucoseRepository = provided ?: RealGlucoseRepository(getApplication())
 
-    private val _state = MutableStateFlow(UiState())
+    private val _state = MutableStateFlow(
+        // Seed the history from the real repository's persisted record so the
+        // Settings "Recent sensors" rows render immediately (before any
+        // pairing event fires). Demo/fake repositories leave it empty.
+        UiState(
+            sensorHistory = (repository as? RealGlucoseRepository)?.sensorHistory ?: emptyList(),
+        ),
+    )
     val state: StateFlow<UiState> = _state.asStateFlow()
 
     private var samples: List<GlucoseSample> = emptyList()
@@ -199,6 +214,10 @@ class GlucoseViewModel
 
             is GlucoseRepository.Event.NfcAwaiting -> {
                 _state.update { it.copy(nfcAwaiting = event.awaiting) }
+            }
+
+            is GlucoseRepository.Event.SensorHistory -> {
+                _state.update { it.copy(sensorHistory = event.serials) }
             }
         }
         if (sensorExpired) {

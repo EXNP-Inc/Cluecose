@@ -28,8 +28,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,8 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -50,6 +56,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.dsikic.cluecose.food.FoodLLMConfig
 import com.dsikic.cluecose.food.OkHttpFoodClient
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -165,6 +172,24 @@ fun SettingsSheet(
                     value = ownerReceiverId,
                     onValueChange = onOwnerReceiverIdChange,
                 )
+
+                // MARK: AIF-69 — Recent sensors (iOS parity)
+                // The last 5 successfully-paired serials, newest first.
+                // Display-only pairing metadata: tap a row to copy the
+                // serial; the row matching the paired sensor shows "Current".
+                SectionLabel("Recent sensors")
+                if (state.sensorHistory.isEmpty()) {
+                    Text(
+                        text = "No sensors paired yet. Pair a sensor with an NFC tap and it will appear here.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = CluecoseColors.white(0.35f),
+                        modifier = Modifier.testTag("recentSensorsEmpty"),
+                    )
+                } else {
+                    state.sensorHistory.forEach { serial ->
+                        RecentSensorRow(serial = serial, isCurrent = serial == state.sensorName)
+                    }
+                }
 
                 // MARK: Data
                 SectionLabel("Data")
@@ -365,6 +390,71 @@ private fun SettingRow(
             fontSize = 14.sp,
             color = valueColor,
         )
+    }
+}
+
+/**
+ * AIF-69: one "Recent sensors" row — full serial (monospace), a green
+ * "Current" marker when this serial is the paired sensor, tap-to-copy via
+ * the platform clipboard with a transient "Copied" confirmation.
+ * Mirrors the iOS `SettingsSheet` history rows (accessibility ids included).
+ */
+@Composable
+private fun RecentSensorRow(serial: String, isCurrent: Boolean) {
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    var copied by remember(serial) { mutableStateOf(false) }
+    // Reset the confirmation after ~1.6 s (a later tap cancels the reset of
+    // the previous one because the effect is keyed on [serial] only; the
+    // flag simply stays true until the copy lands again — harmless).
+    if (copied) {
+        LaunchedEffect(Unit) {
+            delay(1600)
+            copied = false
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 3.dp)
+            .testTag("recentSensor.$serial")
+            .semantics { contentDescription = "Recent sensor serial $serial. Tap to copy." }
+            .clickable {
+                clipboard.setText(AnnotatedString(serial))
+                copied = true
+            },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = serial,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium,
+            color = Color.White,
+            fontFamily = FontFamily.Monospace,
+            modifier = Modifier.weight(1f),
+        )
+        if (isCurrent) {
+            Text(
+                text = "Current",
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = CluecoseColors.GlowInRange,
+                modifier = Modifier
+                    .background(
+                        CluecoseColors.GlowInRange.copy(alpha = 0.14f),
+                        RoundedCornerShape(8.dp),
+                    )
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+            )
+        }
+        if (copied) {
+            Text(
+                text = "Copied",
+                fontSize = 11.sp,
+                color = CluecoseColors.GlowInRange,
+                modifier = Modifier.padding(start = 8.dp),
+            )
+        }
     }
 }
 

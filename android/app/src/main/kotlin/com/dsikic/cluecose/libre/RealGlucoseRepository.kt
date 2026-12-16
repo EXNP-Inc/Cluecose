@@ -86,6 +86,14 @@ class RealGlucoseRepository(
     private val prefs: android.content.SharedPreferences =
         app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    /**
+     * AIF-69: the pairing-history file — dedicated, secret-free, and scoped
+     * to backup extraction by res/xml/backup_rules.xml +
+     * res/xml/data_extraction_rules.xml (the state/samples prefs hold the
+     * BLE PIN and Phase-5 key and stay OUT of backup; this file rides it).
+     */
+    private val sensorHistoryFile = java.io.File(app.filesDir, SensorHistoryStore.FILE_NAME)
+
     private var state: DirectSensorState? = loadState()
         private set(value) {
             field = value
@@ -104,7 +112,17 @@ class RealGlucoseRepository(
     private val sensorScanner = SensorScanner(app)
     private val sessionKeyInstance = SessionKey(Phase5KeySchedule(tablesSource))
 
+    /** AIF-69: the last-5 pairing history as loaded/persisted (newest first). */
+    @Volatile
+    var sensorHistory: List<String> = SensorHistoryStore.load(sensorHistoryFile).canonical()
+        private set
+
     init {
+        // Upgrade seeding (O7): a pre-AIF-69 install with a persisted pairing
+        // state gets exactly one seeded entry (its current serial); an unpaired
+        // install stays empty. Never invents.
+        SensorHistoryStore.seedFromCurrentPairingIfAbsent(sensorHistoryFile, state?.serialNumber)
+        sensorHistory = SensorHistoryStore.load(sensorHistoryFile).canonical()
         // Install the vendored runtime tables into the object-level seam the
         // first-pair VM (builder633fa8 / native-ephemeral generation) reads.
         // `:core` JVM tests install their own ClasspathTablesSource; the app
@@ -571,6 +589,19 @@ class RealGlucoseRepository(
         // (tail4=f969b9d3, CHALLENGE timeouts) with no recovery path short of
         // another tap — and the same race could repeat.
         state = newState
+        // AIF-69: GENUINE pairing success — the ONE write site of the pairing
+        // history on the real path. Reached only from a fresh NFC activation
+        // (this function runs when result.activation != null, i.e. a new
+        // sensor was accepted); the already-paired backstop branch
+        // (activation == null) and every reconnect/resume path never write
+        // history here. Re-tapping the already-paired sensor takes the
+        // activation-skip branch, so no write happens at all; an explicit
+        // successful re-pair of a known serial lands here and the record's
+        // dedupe/move-to-top makes the write history-neutral (contract
+        // O1/O3). Display-only metadata; survives Forget.
+        SensorHistoryStore.recordPairing(sensorHistoryFile, newState.serialNumber.orEmpty())
+        sensorHistory = SensorHistoryStore.load(sensorHistoryFile).canonical()
+        emit(Event.SensorHistory(sensorHistory))
         // Cancel any pending scheduled reconnect (the preempted cycle's
         // failure handler may have just re-armed one — pair24 14:54:41:
         // "scheduleReconnect #10" fired 6 ms BEFORE this task). It must not

@@ -120,6 +120,12 @@ data class UiState(
     val sensorAgeText: String? = null,
     /** Paired sensor serial (settings "Paired sensor" row); null when unpaired. */
     val sensorName: String? = null,
+    /**
+     * AIF-69: the last 5 paired sensor serials, newest first (settings
+     * "Recent sensors" rows). Display-only pairing metadata — never
+     * consulted for pairing/identity.
+     */
+    val sensorHistory: List<String> = emptyList(),
     /** True while an NFC pairing exchange is awaiting a tag hold. */
     val nfcAwaiting: Boolean = false,
     /** True while the hero should show "Live" instead of "Last reading…". */
