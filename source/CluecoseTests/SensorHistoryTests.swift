@@ -182,13 +182,14 @@ final class SensorHistoryTests: XCTestCase {
     func testStoreMergeRestored() {
         SensorHistoryStore.recordPairing(serial: e)
         SensorHistoryStore.recordPairing(serial: d)
-        // Stale restore (older serials) — union, local kept first.
+        // Local is now [d, e] (newest first). Stale restore (older serials)
+        // — union, local kept first.
         SensorHistoryStore.mergeRestored(SensorHistoryRecord(serials: [c, b]))
-        XCTAssertEqual(SensorHistoryStore.current().serials, [e, d, c, b])
+        XCTAssertEqual(SensorHistoryStore.current().serials, [d, e, c, b])
         // Empty restore — no-op.
         SensorHistoryStore.mergeRestored(SensorHistoryRecord())
         SensorHistoryStore.mergeRestored(nil)
-        XCTAssertEqual(SensorHistoryStore.current().serials, [e, d, c, b])
+        XCTAssertEqual(SensorHistoryStore.current().serials, [d, e, c, b])
     }
 
     /// AC10/O10: Forget must not touch the history record — the store API has

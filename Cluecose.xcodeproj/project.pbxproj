@@ -8,7 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		03CA1E9046693E7A90029A4C /* CluecoseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 35AB440722C80622CEED680A /* CluecoseCore */; };
-		067B5DE3FCF493DC97336AD2 /* FoodLLMKey.json in Resources */ = {isa = PBXBuildFile; fileRef = BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */; };
 		0AF59C475BB4D512260EFB8F /* LibreDirectReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08618405AAB2753F8DD671D /* LibreDirectReader.swift */; };
 		13DA6BDA5ADFC884DDE18A57 /* HealthKitSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D84E1741E260B47B7A64CA /* HealthKitSync.swift */; };
 		1615A5C975C851EDCF1F1FD8 /* CluecoseWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D35DC6762C635BB7449FA41D /* CluecoseWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -17,6 +16,7 @@
 		29501190F4D484374874CBF9 /* PatternsCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F82A45BA2EF361D14861B3D /* PatternsCard.swift */; };
 		322FAC69FFA70F8C43035B88 /* CluecoseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 855AABE40714994CFECFCC4F /* CluecoseCore */; };
 		34A05AE39F91F18C12DBB2ED /* FoodLogCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92B6618B090B30750C4DF50A /* FoodLogCard.swift */; };
+		3749646561EBC2EDDD187195 /* SensorHistoryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DF87581DAB4BA2A3009689D /* SensorHistoryTests.swift */; };
 		3B55644A7E5DA4ED08B6D202 /* CluecoseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 7CC1528B3FAA6C76E000CE41 /* CluecoseCore */; };
 		424687533307E1FC31805F23 /* CluecoseLiveActivityApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6162FACBECE72ECFC54C1421 /* CluecoseLiveActivityApp.swift */; };
 		4F24354F5ACDD60409B8AED5 /* WatchPusher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 81DA60BF7D969B7E8882BED6 /* WatchPusher.swift */; };
@@ -28,6 +28,7 @@
 		61AA007A97406DD032DDD254 /* CluecoseCore in Frameworks */ = {isa = PBXBuildFile; productRef = BA7C75EE40EF01B1B696B08B /* CluecoseCore */; };
 		68873B624D621E431B4FFF65 /* AFMFoodClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = E35B0D8FD4B57355954C23B9 /* AFMFoodClient.swift */; };
 		695F6ACAA64122108B8D33AD /* AnalyticsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B02DDCCD02360299425C1A1C /* AnalyticsView.swift */; };
+		6B3B50D93440000AD3B564FB /* SensorHistoryUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EF9F87C5F9031FCE1171C273 /* SensorHistoryUITests.swift */; };
 		71B1ED606890637550F25881 /* WatchReceiver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2320D5F796DAAA78175DD689 /* WatchReceiver.swift */; };
 		7588027009566DF4DD046CEC /* CluecoseTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3048089BA4A05883A5A97D5 /* CluecoseTheme.swift */; };
 		7A6A63B99A42DB485C12D262 /* FoodLogModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8973082620FA33E3B3120555 /* FoodLogModel.swift */; };
@@ -43,6 +44,7 @@
 		A88C69ADBE969E442E84E6FC /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 92150EF193F85B429ED12470 /* Assets.xcassets */; };
 		B0328C717441AC18F6AF8A8D /* FoodEngineRouterTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BBDB33A00FCEA04957AA8D /* FoodEngineRouterTests.swift */; };
 		C06FA87607C77DE090154A5B /* FoodLogStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22B8E1ABDC4151674AE2C80C /* FoodLogStore.swift */; };
+		C47C59C99B1C2827EB9156A9 /* SensorHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BC3C71BE4BF24D29AD8AB8F /* SensorHistory.swift */; };
 		CA5A0C5C04248121D4F3C82B /* FoodDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798CB8D1A79C6BA277655E61 /* FoodDetailView.swift */; };
 		CAD501F24165437369D3029A /* CardDetailSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17774124AD88128C922418B6 /* CardDetailSheets.swift */; };
 		CFED26E84B07EF19109724A6 /* FoodLogSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99AF97CD9782C76CCBE4021F /* FoodLogSheet.swift */; };
@@ -118,11 +120,13 @@
 		2320D5F796DAAA78175DD689 /* WatchReceiver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchReceiver.swift; sourceTree = "<group>"; };
 		23C11200511C4F9819814B3D /* FoodLogModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodLogModelTests.swift; sourceTree = "<group>"; };
 		241FAD24336A5BC500F3B5E9 /* CluecoseGlucoseAttributes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseGlucoseAttributes.swift; sourceTree = "<group>"; };
+		2BC3C71BE4BF24D29AD8AB8F /* SensorHistory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorHistory.swift; sourceTree = "<group>"; };
 		3686DFA61C8441C21814B69D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		3C8B11035C88AEE55D612FF7 /* WatchHomeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchHomeView.swift; sourceTree = "<group>"; };
 		431135032F3A4871572003B6 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		4C41B6BDABE93AAE27D8B1F7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		5007C4CBB944FEADA9D5FDEE /* CluecoseWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseWatchApp.swift; sourceTree = "<group>"; };
+		5DF87581DAB4BA2A3009689D /* SensorHistoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorHistoryTests.swift; sourceTree = "<group>"; };
 		6162FACBECE72ECFC54C1421 /* CluecoseLiveActivityApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseLiveActivityApp.swift; sourceTree = "<group>"; };
 		7041AEA5BCAFD88E7E1E6718 /* FoodEngineSwitchUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodEngineSwitchUITests.swift; sourceTree = "<group>"; };
 		72802279501D3E74CE8EE411 /* CluecoseUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CluecoseUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -144,7 +148,6 @@
 		B6B83EBAE435BB9A1726B414 /* CluecoseTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CluecoseTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B81078192E4FF4022C22B23D /* ChartsKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartsKit.swift; sourceTree = "<group>"; };
 		B82E6FFD559E0613120F639C /* FoodEngineRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodEngineRouter.swift; sourceTree = "<group>"; };
-		BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = FoodLLMKey.json; sourceTree = "<group>"; };
 		C0479789E25D323F5D985660 /* NutritionSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionSleep.swift; sourceTree = "<group>"; };
 		C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailSheetUITests.swift; sourceTree = "<group>"; };
 		C3048089BA4A05883A5A97D5 /* CluecoseTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseTheme.swift; sourceTree = "<group>"; };
@@ -158,6 +161,7 @@
 		E35B0D8FD4B57355954C23B9 /* AFMFoodClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AFMFoodClient.swift; sourceTree = "<group>"; };
 		EBFE12877EEA6393ADAC0116 /* GlucoseViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlucoseViews.swift; sourceTree = "<group>"; };
 		ECCC560CEFAA75BA52F3A6D9 /* CluecoseWatchExtension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CluecoseWatchExtension.entitlements; sourceTree = "<group>"; };
+		EF9F87C5F9031FCE1171C273 /* SensorHistoryUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SensorHistoryUITests.swift; sourceTree = "<group>"; };
 		FAA1E052EA4C25DF91923DA8 /* LiveActivityManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveActivityManager.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -237,6 +241,7 @@
 			children = (
 				C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */,
 				7041AEA5BCAFD88E7E1E6718 /* FoodEngineSwitchUITests.swift */,
+				EF9F87C5F9031FCE1171C273 /* SensorHistoryUITests.swift */,
 			);
 			path = CluecoseUITests;
 			sourceTree = "<group>";
@@ -304,14 +309,6 @@
 			path = CluecoseLiveActivity;
 			sourceTree = "<group>";
 		};
-		BF3D92D3CFEFD9A45C7212E3 /* Resources */ = {
-			isa = PBXGroup;
-			children = (
-				BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */,
-			);
-			path = Resources;
-			sourceTree = "<group>";
-		};
 		C1DA7BC4772D3DFC953752C6 /* Cluecose */ = {
 			isa = PBXGroup;
 			children = (
@@ -328,7 +325,6 @@
 				324A0AA6EABF974BAAE5594A /* HealthKit */,
 				D92BB5E6D43D0DACB094E345 /* Libre */,
 				4CF2E06FB35DA7AD4BD3BFC1 /* LiveActivity */,
-				BF3D92D3CFEFD9A45C7212E3 /* Resources */,
 			);
 			path = Cluecose;
 			sourceTree = "<group>";
@@ -339,6 +335,7 @@
 				90BBDB33A00FCEA04957AA8D /* FoodEngineRouterTests.swift */,
 				23C11200511C4F9819814B3D /* FoodLogModelTests.swift */,
 				E04304BB46B95695837CC4CC /* ReceiverCandidateTests.swift */,
+				5DF87581DAB4BA2A3009689D /* SensorHistoryTests.swift */,
 			);
 			path = CluecoseTests;
 			sourceTree = "<group>";
@@ -364,6 +361,7 @@
 			isa = PBXGroup;
 			children = (
 				B08618405AAB2753F8DD671D /* LibreDirectReader.swift */,
+				2BC3C71BE4BF24D29AD8AB8F /* SensorHistory.swift */,
 			);
 			path = Libre;
 			sourceTree = "<group>";
@@ -559,7 +557,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B128E2A51D0AFCCB77E9CB1 /* Assets.xcassets in Resources */,
-				067B5DE3FCF493DC97336AD2 /* FoodLLMKey.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -591,6 +588,7 @@
 				B0328C717441AC18F6AF8A8D /* FoodEngineRouterTests.swift in Sources */,
 				A2BF4158C3EDEE3274EBB59D /* FoodLogModelTests.swift in Sources */,
 				9DBBA4ADE6A950CB91B1A334 /* ReceiverCandidateTests.swift in Sources */,
+				3749646561EBC2EDDD187195 /* SensorHistoryTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -611,6 +609,7 @@
 			files = (
 				D35D7CC758514D567790E163 /* CardDetailSheetUITests.swift in Sources */,
 				8A360ABAB3FA49BAC96FE219 /* FoodEngineSwitchUITests.swift in Sources */,
+				6B3B50D93440000AD3B564FB /* SensorHistoryUITests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -639,6 +638,7 @@
 				7CFF23F83B4B60138D119695 /* LiveActivityManager.swift in Sources */,
 				5C93F11D40B7533B7A1D5267 /* NutritionSleep.swift in Sources */,
 				29501190F4D484374874CBF9 /* PatternsCard.swift in Sources */,
+				C47C59C99B1C2827EB9156A9 /* SensorHistory.swift in Sources */,
 				4F24354F5ACDD60409B8AED5 /* WatchPusher.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

@@ -107,12 +107,15 @@ final class SensorHistoryUITests: XCTestCase {
     /// determinism; here we assert the row + Current marker render).
     func testEmptyStateAndCurrentMarker() {
         launchPairing("TEST0004")
+        launchPairing("TEST0005")   // newest = current; TEST0004 stays as a plain row
         openRecentSensors()
-        // One row; it is the current sensor → "Current" marker visible.
+        // Two rows; the newest is the current sensor → "Current" marker visible.
         XCTAssertEqual(row("TEST0004").waitForExistence(timeout: 5), true)
+        XCTAssertEqual(row("TEST0005").exists, true)
         XCTAssertEqual(app.staticTexts["Current"].exists, true,
                        "Current marker missing on the paired sensor row")
-        // Tap the row: transient "Copied" confirmation appears.
+        // Tap the NON-current row: transient "Copied" confirmation appears
+        // (the Current marker takes precedence on the paired row itself).
         row("TEST0004").tap()
         let copied = app.staticTexts["Copied"]
         XCTAssertTrue(copied.waitForExistence(timeout: 3), "Copy confirmation did not appear")
@@ -121,7 +124,11 @@ final class SensorHistoryUITests: XCTestCase {
     /// AC5/O5 (empty state): an unpaired install (no history, demo off) shows
     /// the empty-state text and never fabricates rows.
     func testEmptyStateWhenUnpaired() {
-        app.launchArguments = ["-cluecose.setDemoMode", "false"]
+        // resetPersistedPairing: earlier tests may have left a persisted
+        // pairing state; an "unpaired install" must start from no state at all.
+        app.launchArguments = ["-cluecose.setDemoMode", "false",
+                               "-cluecose.resetPersistedPairing",
+                               "-cluecose.resetSensorHistory"]
         app.launch()
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 25))
         openRecentSensors()
@@ -143,12 +150,15 @@ final class SensorHistoryUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["Settings"].waitForExistence(timeout: 25))
         app.buttons["Settings"].tap()
-        // Destructive action: Forget sensor (+ confirm).
-        let forget = app.buttons["Forget sensor"]
-        XCTAssertTrue(forget.waitForExistence(timeout: 10), "Forget sensor button not found")
-        forget.tap()
-        let confirm = app.buttons["Forget sensor"]
-        if confirm.waitForExistence(timeout: 3) { confirm.tap() }
+        // Destructive action: Forget sensor (+ confirm). The confirmation
+        // dialog reuses the same label, so disambiguate by count: after the
+        // first tap the dialog button is the only one that remains.
+        let forgets = app.buttons.matching(NSPredicate(format: "label == 'Forget sensor'"))
+        XCTAssertTrue(app.buttons["Forget sensor"].waitForExistence(timeout: 10),
+                      "Forget sensor button not found")
+        forgets.element(boundBy: 0).tap()
+        let confirms = app.buttons.matching(NSPredicate(format: "label == 'Forget sensor'"))
+        if confirms.count > 0 { confirms.element(boundBy: confirms.count - 1).tap() }
         Thread.sleep(forTimeInterval: 1.0)
         // History rows survive the forget.
         XCTAssertEqual(row("TEST0002").waitForExistence(timeout: 5), true,

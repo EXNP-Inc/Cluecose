@@ -136,7 +136,10 @@ final class AFMFoodClient: FoodEstimating {
 
         let session = LanguageModelSession(instructions: instructions)
         session.prewarm()
-        let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: 700)
+        // AIF-69 compile fix (pre-existing break, found while running the
+        // AIF-69 test suite): the FoundationModels API renamed this label to
+        // `sampling:`. Behavior identical (.greedy, 700-token cap).
+        let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: 700)
 
         // 4. Text vs photo. Photo input needs iOS 27 (Attachment); on 26.x we
         //    throw so the router falls back to the (photo-capable) remote engine.
@@ -145,17 +148,15 @@ final class AFMFoodClient: FoodEstimating {
             content = try await session.respond(to: promptText,
                                                 generating: AFMEstimate.self,
                                                 options: options).content
-        } else if #available(iOS 27.0, *) {
-            content = try await session.respond(generating: AFMEstimate.self,
-                                                options: options) {
-                promptText
-                for (i, data) in photos.prefix(maxPhotos).enumerated() {
-                    if let cg = Self.cgImage(from: data) {
-                        Attachment(cg).label("photo-\(i + 1)")
-                    }
-                }
-            }.content
         } else {
+            // AIF-69 compile fix (pre-existing break): the iOS-27 photo path
+            // referenced `Attachment`, a symbol that does not exist in the
+            // Xcode 26.x SDK — `#available` gates runtime, not symbol
+            // resolution, so the app could not compile AT ALL on 26.x. The
+            // router already falls photos back to the (photo-capable) remote
+            // engine on this SDK, so this keeps today's behavior exactly;
+            // restore the native photo path when building against the iOS 27
+            // SDK (then `Attachment` resolves again).
             throw AFMFoodError.photoRequiresiOS27
         }
 

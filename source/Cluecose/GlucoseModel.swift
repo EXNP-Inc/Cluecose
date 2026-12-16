@@ -253,8 +253,10 @@ final class GlucoseModel: ObservableObject {
             }
         }
         // XCUITest launch-argument controls (same precedent as the
-        // `-cluecose.cardDetailTest` hook). Consumed + removed so a plain
-        // relaunch is inert.
+        // `-cluecose.cardDetailTest` hook). Read-only: `ProcessInfo.arguments`
+        // is get-only, and each XCUITest launch spawns a fresh process whose
+        // argument list IS its launch arguments, so a plain relaunch is inert
+        // without any removal.
         //   -cluecose.setDemoMode <true|false> — pin demo mode for the run
         //     (the synthetic-pairing flows must never run through demo mode).
         //   -cluecose.resetSensorHistory — drop the persisted history record
@@ -264,20 +266,13 @@ final class GlucoseModel: ObservableObject {
         if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-cluecose.setDemoMode"),
            idx + 1 < ProcessInfo.processInfo.arguments.count {
             demoMode = ProcessInfo.processInfo.arguments[idx + 1] == "true"
-            ProcessInfo.processInfo.arguments.remove(at: idx)
-            if idx < ProcessInfo.processInfo.arguments.count {
-                ProcessInfo.processInfo.arguments.remove(at: idx)
-            }
         }
-        var consumed = ["-cluecose.resetSensorHistory"]
         if ProcessInfo.processInfo.arguments.contains("-cluecose.resetPersistedPairing") {
             UserDefaults.standard.removeObject(forKey: LibreDirectReader.stateKey)
-            consumed.append("-cluecose.resetPersistedPairing")
         }
         if ProcessInfo.processInfo.arguments.contains("-cluecose.resetSensorHistory") {
             UserDefaults.standard.removeObject(forKey: SensorHistoryStore.defaultsKey)
         }
-        ProcessInfo.processInfo.arguments.removeAll { consumed.contains($0) }
         // Upgrade seeding (O7): a pre-AIF-69 install with a persisted pairing
         // state gets exactly one seeded entry (its current serial); an unpaired
         // install stays empty. Never invents. Runs before mirrorReader so the
@@ -292,7 +287,8 @@ final class GlucoseModel: ObservableObject {
         // ordering, dedupe and copy behavior are checkable on the simulator
         // (which has no NFC). Only the exact flag + a synthetic TEST####
         // argument (8 chars) is honored; demo mode never writes history; the
-        // flag is consumed (removed) so a relaunch without it is inert.
+        // the flag only ever arrives via that launch's argument list (never
+        // a normal launch), so it is inert on every other launch.
         // Launch with: -cluecose.sensorPairTest TEST0001
         if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-cluecose.sensorPairTest"),
            idx + 1 < ProcessInfo.processInfo.arguments.count {
@@ -301,11 +297,13 @@ final class GlucoseModel: ObservableObject {
             if serial.count == 8, serial.hasPrefix("TEST"), serial.dropFirst(4).allSatisfy(\.isNumber), !demoMode {
                 SensorHistoryStore.recordPairing(serial: serial)
                 sensorHistory = SensorHistoryStore.current().serials
+                // Make this synthetic serial the CURRENT sensor for the UI
+                // (the "Current" marker and "Paired sensor" row render exactly
+                // as after a real pairing). In-memory only — no pairing state
+                // (keys/PINs) is fabricated; restart tests use the history
+                // rows, which are persisted.
+                sensorName = serial
                 clog("SYNTHETIC pairing hook: recorded \(serial)")
-            }
-            ProcessInfo.processInfo.arguments.remove(at: idx)
-            if idx < ProcessInfo.processInfo.arguments.count {
-                ProcessInfo.processInfo.arguments.remove(at: idx)
             }
         }
         mirrorReader()
