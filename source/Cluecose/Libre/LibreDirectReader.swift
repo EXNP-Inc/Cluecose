@@ -31,13 +31,37 @@ import Foundation
 import LibreCRKit
 import Security
 import CluecoseCore
+import os.log
 
 /// One-line console log. Written to stdout so `xcrun devicectl device process
-/// launch --console` can stream it live while we watch a real tap/handshake.
+/// launch --console` can stream it live while we watch a real tap/handshake,
+/// and mirrored to os_log so it is also visible in Console.app / Devices.
+///
+/// AIF-67 (device crash 2026-12-16 05:39): the old implementation used
+/// `FileHandle.standardOutput.write`, which raises an Objective-C exception
+/// (`_NSFileHandleRaiseOperationExceptionWhileReading`) when the descriptor is
+/// not writable — the normal state when the app runs WITHOUT a debugging
+/// console attached (stdout is a broken pipe). That uncaught exception aborted
+/// the app from the sensor backfill task (`rearmDataPlane` → clog). Logging
+/// must never be able to kill the app: os_log is always safe, and the stdout
+/// mirror now goes through `fwrite`/`fflush`, which report errors as return
+/// codes instead of throwing.
 @inline(__always)
 func clog(_ message: String) {
-    FileHandle.standardOutput.write(Data(("[Cluecose] " + message + "\n").utf8))
+    let line = "[Cluecose] " + message
+    os_log("%{public}@", log: clogLog, line)
+    // Best-effort stdout mirror: only goes anywhere when a console is
+    // attached; a closed/failed descriptor is silently ignored.
+    let data = Data((line + "\n").utf8)
+    data.withUnsafeBytes { raw in
+        guard let base = raw.bindMemory(to: CChar.self).baseAddress else { return }
+        _ = fwrite(base, 1, data.count, stdout)
+        _ = fflush(stdout)
+    }
 }
+
+/// Dedicated log handle so the lines are greppable in Console.app.
+private let clogLog = OSLog(subsystem: "com.dsikic.cluecose", category: "clog")
 
 // MARK: - Errors
 
