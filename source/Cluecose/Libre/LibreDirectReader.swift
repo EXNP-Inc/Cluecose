@@ -170,6 +170,13 @@ final class LibreDirectReader {
     private var backfillTask: Task<Void, Never>?
     private var connectionWatcherTask: Task<Void, Never>?
     private var reconnectAttempt = 0
+    /// The Phase-6 nonce prefix of the CURRENT session: the low 16 bits of the
+    /// sensor's Phase-6 nonce, little-endian = the sensor's life count at
+    /// authorization time (see phase6NoncePrefix(fromNonce:)). Unlike the
+    /// handshake-local copies, this survives across frames so the anchor
+    /// recovery in handlePacket can use it. Set in connectAndAuthorize,
+    /// cleared on teardown.
+    private var phase6NoncePrefix: UInt16?
     /// Set when the link drops while the backfill task is still running.
     /// `scheduleReconnect()` guards on `backfillTask == nil`, so a drop during
     /// a backfill can't be handled immediately; the backfill task's tail
@@ -211,16 +218,46 @@ final class LibreDirectReader {
            let decoded = try? JSONDecoder().decode(DirectSensorState.self, from: data) {
             state = decoded
         }
-        if let data = UserDefaults.standard.data(forKey: Self.samplesKey),
-           let rows = try? JSONDecoder().decode([StoredSampleRow].self, from: data) {
+        // Self-heal: a state persisted WITHOUT an activation time can never
+        // date a single sample (dateFor -> nil), which pins the app on the
+        // "Listening…" screen forever even while frames decrypt cleanly. The
+        // persisted life counts ARE the sensor's minute counter, so
+        // anchor = now - lifeCount x 60 s reconstructs the activation epoch.
+        // The anchor is exact whenever the persisted life count is the sensor's
+        // CURRENT one — the normal case, since the lastGlucoseLifeCount is
+        // re-persisted on every frame and every patchStatus. Older rows (from
+        // earlier sensors/sessions) simply stay dropped; they can never be
+        // placed against this anchor, and guessing their dates would fabricate
+        // history.
+        let storedRows = (try? JSONDecoder().decode(
+            [StoredSampleRow].self,
+            from: UserDefaults.standard.data(forKey: Self.samplesKey) ?? Data()
+        )) ?? []
+        if var s = state, s.activationTimeSeconds == nil {
+            let anchorLC: UInt16? = s.lastGlucoseLifeCount
+                ?? storedRows.map(\.lifeCount).max()
+            if let lc = anchorLC,
+               let anchor = Self.recoveredActivationSeconds(
+                   lifeCount: lc, now: Date()
+               ) {
+                s.activationTimeSeconds = UInt32(anchor)
+                state = s
+                clog("Self-heal: state had no activation time — recovered anchor from life count \(lc): \(anchor)")
+            } else {
+                clog("Self-heal: state has no activation time and no life count to anchor from")
+            }
+        }
+        if !storedRows.isEmpty {
             // Recompute dates from activation time; drop rows we can't place.
             if let t = state?.activationTimeSeconds {
-                for row in rows {
+                for row in storedRows {
                     let date = Date(timeIntervalSince1970: Double(t) + Double(row.lifeCount) * 60)
                     if Date().timeIntervalSince(date) <= Self.window {
                         sampleStore[row.lifeCount] = (row.mgdl, date)
                     }
                 }
+            } else {
+                clog("Restore: \(storedRows.count) stored sample rows dropped — no activation anchor")
             }
         }
         // Background-mode connection events: with `bluetooth-central` in
@@ -475,7 +512,9 @@ final class LibreDirectReader {
 
         var dataCrypto: DataPlaneCrypto
         var phase5RawKey: Data? = nil
-        var phase6NoncePrefix: UInt16? = nil
+        // Assigned through the instance property so the anchor-recovery block
+        // below, startBackfill, and handlePacket all read the same value.
+        self.phase6NoncePrefix = nil
         // ── Handshake choice: cached 0x11 or full 03 03 ─────────────────────
         // Two handshakes, each valid in exactly ONE situation:
         //
@@ -515,7 +554,7 @@ final class LibreDirectReader {
                     session: sensorSession
                 )
                 dataCrypto = fast
-                phase6NoncePrefix = fastNoncePrefix
+                self.phase6NoncePrefix = fastNoncePrefix
                 clog("CACHED (0x11) handshake OK — resuming the live stream")
             } catch {
                 clog("CACHED (0x11) rejected: \(String(describing: error)) — falling back to FULL first-pair (03 03)")
@@ -525,7 +564,7 @@ final class LibreDirectReader {
                 )
                 dataCrypto = crypto
                 phase5RawKey = material?.rawKey
-                phase6NoncePrefix = noncePrefix
+                self.phase6NoncePrefix = noncePrefix
             }
         } else {
             clog("FULL first-pair (03 03) — fresh-pairing path (allowCached=\(allowCached))")
@@ -535,13 +574,34 @@ final class LibreDirectReader {
             )
             dataCrypto = crypto
             phase5RawKey = material?.rawKey
-            phase6NoncePrefix = noncePrefix
+            self.phase6NoncePrefix = noncePrefix
         }
         self.crypto = dataCrypto
         self.assembler = DataPlaneNotificationAssembler()
 
         if let rawKey = phase5RawKey {
             newSessionState.phase5RawKey = rawKey
+        }
+
+        // ── Anchor recovery at authorization time ─────────────────────────
+        // The Phase-6 nonce prefix IS the sensor's current life count, and we
+        // are link-active by now, so if the saved state lacks an activation
+        // time we can recover it immediately: anchor = now - lc x 60 s. This
+        // is what actually un-sticks the field case — without it the clinical
+        // burst (which arrives right after the re-arm, BEFORE the first
+        // realtime frame) would still be undatable and the app would stay on
+        // "Listening…" until the next ~5-minute realtime frame landed. The
+        // frame-level recovery in handlePacket stays as a belt-and-braces
+        // path for states whose prefix is lost.
+        if newSessionState.activationTimeSeconds == nil,
+           let prefix = phase6NoncePrefix,
+           let anchor = Self.recoverActivationSeconds(
+               lifeCount: prefix,
+               authorizedLifeCount: prefix,
+               receivedAt: Date()
+           ) {
+            newSessionState.activationTimeSeconds = UInt32(anchor)
+            clog("Anchor recovered at authorization: activationTimeSeconds=\(anchor) from phase6 nonce prefix (lc=\(prefix))")
         }
 
         status("Authorized — arming the data stream…")
@@ -564,7 +624,7 @@ final class LibreDirectReader {
         startBackfill(
             sensorSession,
             crypto: dataCrypto,
-            phase6NoncePrefix: phase6NoncePrefix,
+            authorizedLifeCount: phase6NoncePrefix,
             backfillNeeded: backfillReason != nil
         )
     }
@@ -650,7 +710,11 @@ final class LibreDirectReader {
     /// overnight-suspension case, where the app reconnected once, pulled
     /// nothing, and then resumed live streaming).
     private func backfillNeededReason() -> String? {
-        guard let state, let activation = state.activationTimeSeconds else { return "no saved state" }
+        guard let state else { return "no saved state" }
+        guard state.activationTimeSeconds != nil else {
+            return "activation time unknown — anchor will be recovered at authorization"
+        }
+        let activation = state.activationTimeSeconds!
         let nowEpoch = Date().timeIntervalSince1970
         guard let lastLC = state.lastGlucoseLifeCount else { return "no stored samples" }
         let sampleEpoch = Double(activation) + Double(lastLC) * 60
@@ -848,7 +912,7 @@ final class LibreDirectReader {
     private func startBackfill(
         _ sensorSession: SensorSession,
         crypto: DataPlaneCrypto,
-        phase6NoncePrefix: UInt16?,
+        authorizedLifeCount: UInt16?,
         backfillNeeded: Bool
     ) {
         backfillTask?.cancel()
@@ -882,10 +946,10 @@ final class LibreDirectReader {
                 // Re-fetch a small overlap around the last known value — the
                 // 24 h of history arrives in 5-minute pages.
                 start = max(0, currentLC - 1440)
-            } else if let phase6NoncePrefix {
+            } else if let authorizedLifeCount {
                 // No life count observed yet: the Phase-6 nonce prefix IS the
                 // sensor's current life count; look back ~3 h of committed data.
-                start = phase6NoncePrefix > 180 ? phase6NoncePrefix - 180 : 0
+                start = authorizedLifeCount > 180 ? authorizedLifeCount - 180 : 0
             } else {
                 start = 0
             }
@@ -1012,16 +1076,48 @@ final class LibreDirectReader {
     // MARK: Packet handling
 
     private func handlePacket(_ packet: DataPlaneDecodedPacket, receivedAt: Date) {
-        let activationSeconds = state?.activationTimeSeconds
         // Absolute date from the sensor activation epoch + lifeCount minutes.
+        // Read fresh per call: anchor recovery may set the anchor mid-session
+        // (the old captured-let copy went stale and dropped every post-anchor
+        // frame until the next handlePacket).
         // nil when activation time is unknown — the sample CANNOT be placed on
         // the timeline, so it is skipped (the restore path drops such rows too).
         // Falling back to `receivedAt` would misdate every undatable sample to
         // "now", corrupting trend direction, stats windows, and the chart.
         func dateFor(lifeCount: UInt16) -> Date? {
-            guard let activationSeconds else { return nil }
+            guard let activationSeconds = state?.activationTimeSeconds else { return nil }
             return Date(timeIntervalSince1970: Double(activationSeconds) + Double(lifeCount) * 60)
         }
+
+        // ── Anchor recovery (the "Listening… forever" fix) ────────────────
+        // A state without activationTimeSeconds (an NFC activation response
+        // whose timestamp field was missing/implausible) makes dateFor nil for
+        // EVERY frame: samples are silently dropped and the phase never leaves
+        // .listening even while realtime frames decrypt fine. The Phase-6
+        // nonce prefix (phase6NoncePrefix) is the sensor's CURRENT life count
+        // at authorization time, so for a realtime frame we can recover the
+        // anchor as receivedAt - lc x 60 s. This is NOT the "misdate
+        // everything to now" failure the dateFor comment warns about: the
+        // anchor is reconstructed from the sensor's OWN minute counter, so
+        // once it exists every later frame (including replayed clinical/
+        // historical ones) maps to its TRUE historical time. Only the frame
+        // that performs the recovery is approximated, and only to its true
+        // minute (realtime frames ARE the newest data).
+        //
+        // The SECOND anchor source needs no frame at all: the Phase-6 nonce
+        // prefix IS the sensor's current life count at authorization time,
+        // and by then we are link-active — so `connectAndAuthorize` anchors
+        // immediately from (now - prefix x 60 s). This one is what actually
+        // un-sticks the field case: without it the clinical burst (which
+        // starts arriving right after the re-arm, BEFORE the first realtime
+        // frame) would still be undatable, and the app would stay on
+        // "Listening…" until the next 5-minute realtime frame happened to
+        // land. The frame-level recovery below remains as a belt-and-braces
+        // path for states whose prefix was lost.
+        //
+        // Note: `phase6NoncePrefix` here is the instance property (set in
+        // connectAndAuthorize before the listener starts); the handshake-local
+        // variable was removed so there is exactly one source of truth.
 
         switch packet.payload {
         case .realtimeGlucose(let reading):
@@ -1029,6 +1125,16 @@ final class LibreDirectReader {
             if let mg = reading.currentGlucoseMgDL, mg > 0 {
                 if let date = dateFor(lifeCount: reading.lifeCount) {
                     record(lifeCount: reading.lifeCount, mg: mg, date: date)
+                } else if recoverAnchorIfNeeded(
+                    frameLifeCount: reading.lifeCount,
+                    phase6Prefix: phase6NoncePrefix,
+                    receivedAt: receivedAt
+                ) {
+                    // Anchor was just recovered from this frame — place it at
+                    // its TRUE date now (dateFor would still have been nil).
+                    if let date = dateFor(lifeCount: reading.lifeCount) {
+                        record(lifeCount: reading.lifeCount, mg: mg, date: date)
+                    }
                 }
                 var s = state
                 s?.lastGlucoseLifeCount = reading.lifeCount
@@ -1061,6 +1167,19 @@ final class LibreDirectReader {
             let ageMinutes = Int(status.currentLifeCount)
             let expired = !status.isPatchStateActive && status.isPatchStateExpiredOrError
             if ageMinutes > 0 {
+                // Belt-and-braces anchor recovery: patchStatus is the sensor's
+                // OWN current life count, so it can anchor too (the realtime
+                // path and the authorization-time recovery are the primary
+                // ones; this covers a lost prefix).
+                if state?.activationTimeSeconds == nil, ageMinutes >= 0,
+                   let anchor = Self.recoveredActivationSeconds(
+                       lifeCount: UInt16(ageMinutes), now: receivedAt
+                   ) {
+                    var st = state
+                    st?.activationTimeSeconds = UInt32(anchor)
+                    state = st
+                    clog("Anchor recovered from patchStatus lc=\(ageMinutes): activationTimeSeconds=\(anchor)")
+                }
                 var s = state
                 let asU16 = UInt16(min(max(ageMinutes, 0), 65535))
                 let previous = s?.lastGlucoseLifeCount ?? 0
@@ -1074,6 +1193,67 @@ final class LibreDirectReader {
         case .raw:
             break
         }
+    }
+
+    /// Recover the activation anchor from a realtime frame when the saved state
+    /// lacks one (the "Listening… forever" fix). The Phase-6 nonce prefix is
+    /// the sensor's life count at authorization time; a realtime frame whose
+    /// life count is at (or one behind) that count IS the sensor's newest
+    /// data, so `receivedAt - lifeCount x 60 s` reconstructs the activation
+    /// epoch. Once set, every later frame (including replayed clinical and
+    /// historical ones) maps to its TRUE historical time — this is NOT the
+    /// "misdate everything to now" failure the dateFor comment warns about,
+    /// because the anchor comes from the sensor's own minute counter, not from
+    /// wall-clock guessing. Returns true when the anchor was (re)established.
+    @discardableResult
+    private func recoverAnchorIfNeeded(
+        frameLifeCount: UInt16,
+        phase6Prefix: UInt16?,
+        receivedAt: Date
+    ) -> Bool {
+        guard state?.activationTimeSeconds == nil,
+              let prefix = phase6Prefix,
+              let anchor = Self.recoverActivationSeconds(
+                  lifeCount: frameLifeCount,
+                  authorizedLifeCount: prefix,
+                  receivedAt: receivedAt
+              ) else { return false }
+        var s = state
+        s?.activationTimeSeconds = UInt32(anchor)
+        state = s
+        clog("Anchor recovered from realtime lc=\(frameLifeCount) (phase6 prefix=\(prefix)): activationTimeSeconds=\(anchor)")
+        return true
+    }
+
+    /// The activation epoch (seconds since 1970) implied by a life count, or
+    /// nil when the frame is too stale to anchor from or the result is not a
+    /// plausible epoch. `authorizedLifeCount` is the Phase-6 nonce prefix (the
+    /// sensor's life count at authorization time); `frameLifeCount` must be at
+    /// or one behind it — a bigger gap means a stale replayed frame whose
+    /// "now" assumption would misdate it. Plausible-epoch guard matches the
+    /// NFC path (1_550_000_000...2_060_000_000, ~2019…2035).
+    nonisolated static func recoverActivationSeconds(
+        lifeCount: UInt16,
+        authorizedLifeCount: UInt16,
+        receivedAt: Date
+    ) -> Int? {
+        // Only trust frames at (or one behind) the authorized count. The
+        // bound is authorizedLifeCount - 1, floored at 0 so a prefix of 0
+        // (a just-authorized sensor) can't underflow to UInt16.max.
+        let floor: UInt16 = authorizedLifeCount > 0 ? authorizedLifeCount - 1 : 0
+        guard lifeCount >= floor else { return nil }
+        let anchor = receivedAt.timeIntervalSince1970 - Double(lifeCount) * 60
+        guard (1_550_000_000...2_060_000_000).contains(anchor) else { return nil }
+        return Int(anchor)
+    }
+
+    /// Init-time self-heal: reconstruct the activation epoch from a persisted
+    /// life count (no authorization-time frame available here). Same plausibility
+    /// guard as the NFC path.
+    nonisolated static func recoveredActivationSeconds(lifeCount: UInt16, now: Date) -> Int? {
+        let anchor = now.timeIntervalSince1970 - Double(lifeCount) * 60
+        guard (1_550_000_000...2_060_000_000).contains(anchor) else { return nil }
+        return Int(anchor)
     }
 
     private func record(lifeCount: UInt16, mg: UInt16, date: Date) {
@@ -1125,6 +1305,10 @@ final class LibreDirectReader {
         backfillTask?.cancel()
         backfillTask = nil
         reconnectPending = false
+        // The prefix belongs to the torn-down session's handshake; a fresh
+        // authorization recomputes it. Leaving it would let a stale prefix
+        // anchor a later session.
+        phase6NoncePrefix = nil
         if let session {
             scanner.disconnect(session)
         }

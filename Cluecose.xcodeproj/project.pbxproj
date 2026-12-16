@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		03CA1E9046693E7A90029A4C /* CluecoseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 35AB440722C80622CEED680A /* CluecoseCore */; };
+		067B5DE3FCF493DC97336AD2 /* FoodLLMKey.json in Resources */ = {isa = PBXBuildFile; fileRef = BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */; };
 		0AF59C475BB4D512260EFB8F /* LibreDirectReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B08618405AAB2753F8DD671D /* LibreDirectReader.swift */; };
 		13DA6BDA5ADFC884DDE18A57 /* HealthKitSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9D84E1741E260B47B7A64CA /* HealthKitSync.swift */; };
 		1615A5C975C851EDCF1F1FD8 /* CluecoseWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = D35DC6762C635BB7449FA41D /* CluecoseWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -47,6 +48,7 @@
 		C47C59C99B1C2827EB9156A9 /* SensorHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BC3C71BE4BF24D29AD8AB8F /* SensorHistory.swift */; };
 		CA5A0C5C04248121D4F3C82B /* FoodDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 798CB8D1A79C6BA277655E61 /* FoodDetailView.swift */; };
 		CAD501F24165437369D3029A /* CardDetailSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17774124AD88128C922418B6 /* CardDetailSheets.swift */; };
+		CFD02260D53265551460BF5D /* ActivationAnchorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 024362A86483114C22DCFE79 /* ActivationAnchorTests.swift */; };
 		CFED26E84B07EF19109724A6 /* FoodLogSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99AF97CD9782C76CCBE4021F /* FoodLogSheet.swift */; };
 		D35D7CC758514D567790E163 /* CardDetailSheetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */; };
 		DD0E271DC52C4C11EC5C835B /* ContentView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A3BF1239158269AED92F6EAC /* ContentView.swift */; };
@@ -113,6 +115,7 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		024362A86483114C22DCFE79 /* ActivationAnchorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ActivationAnchorTests.swift; sourceTree = "<group>"; };
 		0F82A45BA2EF361D14861B3D /* PatternsCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PatternsCard.swift; sourceTree = "<group>"; };
 		14A8FC2FF578D2EE2298384A /* GlucoseModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlucoseModel.swift; sourceTree = "<group>"; };
 		17774124AD88128C922418B6 /* CardDetailSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailSheets.swift; sourceTree = "<group>"; };
@@ -148,6 +151,7 @@
 		B6B83EBAE435BB9A1726B414 /* CluecoseTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = CluecoseTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B81078192E4FF4022C22B23D /* ChartsKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChartsKit.swift; sourceTree = "<group>"; };
 		B82E6FFD559E0613120F639C /* FoodEngineRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodEngineRouter.swift; sourceTree = "<group>"; };
+		BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = FoodLLMKey.json; sourceTree = "<group>"; };
 		C0479789E25D323F5D985660 /* NutritionSleep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NutritionSleep.swift; sourceTree = "<group>"; };
 		C12645BB91B5C98715F3CC77 /* CardDetailSheetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CardDetailSheetUITests.swift; sourceTree = "<group>"; };
 		C3048089BA4A05883A5A97D5 /* CluecoseTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CluecoseTheme.swift; sourceTree = "<group>"; };
@@ -309,6 +313,14 @@
 			path = CluecoseLiveActivity;
 			sourceTree = "<group>";
 		};
+		BF3D92D3CFEFD9A45C7212E3 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				BBAEF802E67CBB1F217954A9 /* FoodLLMKey.json */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
 		C1DA7BC4772D3DFC953752C6 /* Cluecose */ = {
 			isa = PBXGroup;
 			children = (
@@ -325,6 +337,7 @@
 				324A0AA6EABF974BAAE5594A /* HealthKit */,
 				D92BB5E6D43D0DACB094E345 /* Libre */,
 				4CF2E06FB35DA7AD4BD3BFC1 /* LiveActivity */,
+				BF3D92D3CFEFD9A45C7212E3 /* Resources */,
 			);
 			path = Cluecose;
 			sourceTree = "<group>";
@@ -332,6 +345,7 @@
 		C952B1E911A6EEFE173CC35B /* CluecoseTests */ = {
 			isa = PBXGroup;
 			children = (
+				024362A86483114C22DCFE79 /* ActivationAnchorTests.swift */,
 				90BBDB33A00FCEA04957AA8D /* FoodEngineRouterTests.swift */,
 				23C11200511C4F9819814B3D /* FoodLogModelTests.swift */,
 				E04304BB46B95695837CC4CC /* ReceiverCandidateTests.swift */,
@@ -557,6 +571,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				7B128E2A51D0AFCCB77E9CB1 /* Assets.xcassets in Resources */,
+				067B5DE3FCF493DC97336AD2 /* FoodLLMKey.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -585,6 +600,7 @@
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CFD02260D53265551460BF5D /* ActivationAnchorTests.swift in Sources */,
 				B0328C717441AC18F6AF8A8D /* FoodEngineRouterTests.swift in Sources */,
 				A2BF4158C3EDEE3274EBB59D /* FoodLogModelTests.swift in Sources */,
 				9DBBA4ADE6A950CB91B1A334 /* ReceiverCandidateTests.swift in Sources */,
