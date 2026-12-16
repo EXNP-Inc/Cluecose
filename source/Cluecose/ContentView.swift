@@ -9,6 +9,8 @@ struct ContentView: View {
     /// meal"; a value means "edit this entry".
     @State private var showFoodSheet = false
     @State private var foodSheetEntry: FoodEntry?
+    /// When true, the food sheet opens directly in photo mode (camera shortcut).
+    @State private var foodSheetStartInPhoto = false
     /// The per-meal detail + analytics view (opened from the entry's
     /// top-right arrow or its insight callout).
     @State private var detailEntry: FoodEntry?
@@ -45,7 +47,7 @@ struct ContentView: View {
                         historyCard
                         TipsCard(onOpen: { detailCard = .tips })
                         FoodLogCard(model: model.foodLog,
-                                    onAdd: { foodSheetEntry = nil; showFoodSheet = true },
+                                    onAdd: { foodSheetEntry = nil; foodSheetStartInPhoto = false; showFoodSheet = true },
                                     onEdit: { entry in
                                         foodSheetEntry = entry
                                         showFoodSheet = true
@@ -84,8 +86,10 @@ struct ContentView: View {
         }
         .sheet(isPresented: $showFoodSheet) {
             FoodLogSheet(model: model.foodLog,
-                         existing: foodSheetEntry)
+                         existing: foodSheetEntry,
+                         startInPhotoMode: foodSheetStartInPhoto)
                 .environmentObject(model)
+                .onDisappear { foodSheetStartInPhoto = false }
         }
         .sheet(item: $detailEntry) { entry in
             FoodDetailView(model: model.foodLog,
@@ -180,6 +184,20 @@ struct ContentView: View {
             }
             Spacer()
             unitToggle
+            // Camera shortcut: opens food sheet directly in photo mode.
+            Button {
+                foodSheetEntry = nil
+                foodSheetStartInPhoto = true
+                showFoodSheet = true
+            } label: {
+                Image(systemName: "camera.fill")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.75))
+                    .frame(width: 34, height: 34)
+                    .background(.white.opacity(0.12), in: Circle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Take a food photo")
             Button {
                 showSettings = true
             } label: {
