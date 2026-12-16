@@ -85,6 +85,10 @@ final class GlucoseModel: ObservableObject {
     @Published var sensorName: String?
     @Published var sensorAgeMinutes: Int?
     @Published var sensorExpired = false
+    /// AIF-69: the last 5 paired sensor serials, newest first (Settings →
+    /// Sensor "Recent sensors"). Written ONLY on genuine pairing success;
+    /// survives Forget; display-only — never consulted for pairing/identity.
+    @Published var sensorHistory: [String] = SensorHistoryStore.current().serials
     @Published var linkActive: Bool = false
     @Published var pairingInProgress = false
     @Published var nfcAwaiting = false
@@ -241,6 +245,67 @@ final class GlucoseModel: ObservableObject {
         directReader.onNFCAwaiting = { [weak self] awaiting in
             Task { @MainActor [weak self] in
                 self?.nfcAwaiting = awaiting
+            }
+        }
+        directReader.onSensorHistory = { [weak self] serials in
+            Task { @MainActor [weak self] in
+                self?.sensorHistory = serials
+            }
+        }
+        // XCUITest launch-argument controls (same precedent as the
+        // `-cluecose.cardDetailTest` hook). Consumed + removed so a plain
+        // relaunch is inert.
+        //   -cluecose.setDemoMode <true|false> — pin demo mode for the run
+        //     (the synthetic-pairing flows must never run through demo mode).
+        //   -cluecose.resetSensorHistory — drop the persisted history record
+        //     before it loads (clean-slate per test).
+        //   -cluecose.resetPersistedPairing — also drop the persisted pairing
+        //     state (for upgrade-seeding tests: paired vs unpaired install).
+        if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-cluecose.setDemoMode"),
+           idx + 1 < ProcessInfo.processInfo.arguments.count {
+            demoMode = ProcessInfo.processInfo.arguments[idx + 1] == "true"
+            ProcessInfo.processInfo.arguments.remove(at: idx)
+            if idx < ProcessInfo.processInfo.arguments.count {
+                ProcessInfo.processInfo.arguments.remove(at: idx)
+            }
+        }
+        var consumed = ["-cluecose.resetSensorHistory"]
+        if ProcessInfo.processInfo.arguments.contains("-cluecose.resetPersistedPairing") {
+            UserDefaults.standard.removeObject(forKey: LibreDirectReader.stateKey)
+            consumed.append("-cluecose.resetPersistedPairing")
+        }
+        if ProcessInfo.processInfo.arguments.contains("-cluecose.resetSensorHistory") {
+            UserDefaults.standard.removeObject(forKey: SensorHistoryStore.defaultsKey)
+        }
+        ProcessInfo.processInfo.arguments.removeAll { consumed.contains($0) }
+        // Upgrade seeding (O7): a pre-AIF-69 install with a persisted pairing
+        // state gets exactly one seeded entry (its current serial); an unpaired
+        // install stays empty. Never invents. Runs before mirrorReader so the
+        // first UI render already shows the seeded list.
+        SensorHistoryStore.seedFromCurrentPairingIfAbsent(currentSerial: directReader.state?.serialNumber)
+        sensorHistory = SensorHistoryStore.current().serials
+        // Synthetic-pairing UI-test hook (the precedent set by the
+        // `-cluecose.cardDetailTest` launch-argument hook in ContentView —
+        // AIF-69 extends the same mechanism). Injects a genuine pairing
+        // success through the SAME store write the real nfcPair path uses and
+        // updates the mirrored state, so the Settings "Recent sensors" list,
+        // ordering, dedupe and copy behavior are checkable on the simulator
+        // (which has no NFC). Only the exact flag + a synthetic TEST####
+        // argument (8 chars) is honored; demo mode never writes history; the
+        // flag is consumed (removed) so a relaunch without it is inert.
+        // Launch with: -cluecose.sensorPairTest TEST0001
+        if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "-cluecose.sensorPairTest"),
+           idx + 1 < ProcessInfo.processInfo.arguments.count {
+            let raw = ProcessInfo.processInfo.arguments[idx + 1]
+            let serial = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if serial.count == 8, serial.hasPrefix("TEST"), serial.dropFirst(4).allSatisfy(\.isNumber), !demoMode {
+                SensorHistoryStore.recordPairing(serial: serial)
+                sensorHistory = SensorHistoryStore.current().serials
+                clog("SYNTHETIC pairing hook: recorded \(serial)")
+            }
+            ProcessInfo.processInfo.arguments.remove(at: idx)
+            if idx < ProcessInfo.processInfo.arguments.count {
+                ProcessInfo.processInfo.arguments.remove(at: idx)
             }
         }
         mirrorReader()
@@ -581,6 +646,7 @@ final class GlucoseModel: ObservableObject {
                 sensorAgeMinutes = Int(age)
             }
         }
+        sensorHistory = SensorHistoryStore.current().serials
     }
 
     private func ingest(_ fresh: [GlucoseSample]) {

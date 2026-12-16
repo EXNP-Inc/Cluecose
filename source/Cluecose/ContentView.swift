@@ -670,6 +670,9 @@ struct SettingsSheet: View {
     @State private var engineChoice: FoodEngine = FoodEngineRouter.choice
     @State private var testResult: String?
     @State private var isTesting = false
+    /// AIF-69: which "Recent sensors" row was just copied (drives the
+    /// transient "Copied" confirmation). Cleared after ~1.6 s.
+    @State private var copiedSerial: String?
 
     var body: some View {
         NavigationStack {
@@ -684,6 +687,56 @@ struct SettingsSheet: View {
                     .disabled(model.pairingInProgress)
                     LabeledContent("Your receiver ID", value: model.ownReceiverIDLEHex)
                         .help("This install's own receiver ID — the value another Cluecose install needs to pair the same sensor.")
+                }
+
+                // Recent sensors (AIF-69): the last 5 paired serials, newest
+                // first. Display-only pairing metadata — tap a row to copy its
+                // full serial. Survives Forget; the Current marker names the
+                // sensor this phone is paired to right now.
+                Section("Recent sensors") {
+                    if model.sensorHistory.isEmpty {
+                        Text("No sensors paired yet. Pair a sensor and it will show up here — the last 5, newest first.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                            .accessibilityIdentifier("recentSensorsEmpty")
+                    } else {
+                        ForEach(Array(model.sensorHistory.enumerated()), id: \.offset) { _, serial in
+                            Button {
+                                UIPasteboard.general.string = serial
+                                copiedSerial = serial
+                            } label: {
+                                HStack(spacing: 8) {
+                                    Text(serial)
+                                        .font(.body)
+                                        .foregroundStyle(.primary)
+                                    Spacer()
+                                    if serial == model.sensorName {
+                                        Text("Current")
+                                            .font(.caption.weight(.semibold))
+                                            .foregroundStyle(.black)
+                                            .padding(.horizontal, 8)
+                                            .padding(.vertical, 3)
+                                            .background(Color(red: 0.35, green: 0.95, blue: 0.65), in: Capsule())
+                                    } else if copiedSerial == serial {
+                                        Text("Copied")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    } else {
+                                        Image(systemName: "doc.on.doc")
+                                            .font(.caption)
+                                            .foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("recentSensor.\(serial)")
+                            .task(id: copiedSerial == serial ? serial : nil) {
+                                guard copiedSerial == serial else { return }
+                                try? await Task.sleep(nanoseconds: 1_600_000_000)
+                                if copiedSerial == serial { copiedSerial = nil }
+                            }
+                        }
+                    }
                 }
 
                 Section("Data") {

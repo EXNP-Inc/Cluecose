@@ -126,6 +126,10 @@ final class LibreDirectReader {
     var onSensorMeta: ((Int?, Bool) -> Void)?
     /// True while waiting on the system NFC sheet (tag tap pending).
     var onNFCAwaiting: ((Bool) -> Void)?
+    /// Pairing-history serials after each GENUINE pairing success (AIF-69).
+    /// Mirrors `SensorHistoryStore.current()`; emitted right after the write
+    /// in `nfcPair`'s success path — never on reconnect/resume/relaunch.
+    var onSensorHistory: (([String]) -> Void)?
 
     // MARK: State
 
@@ -542,6 +546,15 @@ final class LibreDirectReader {
 
         status("Authorized — arming the data stream…")
         state = newSessionState
+        // AIF-69: genuine pairing success — the ONE write site of the pairing
+        // history on the real path. Reached only from nfcPair, whose
+        // connectAndAuthorize call passes allowCached: false; the cached
+        // reconnect/resume path (allowCached: true) never writes history here.
+        // Re-tapping the already-paired sensor also lands here, and the
+        // record's dedupe/move-to-top makes the write history-neutral
+        // (contract O1/O3 — reconnects do NOT re-enter through nfcPair).
+        SensorHistoryStore.recordPairing(serial: newSessionState.serialNumber ?? "")
+        onSensorHistory?(SensorHistoryStore.current().serials)
         setLink(true)
         startListener(sensorSession)
         // Post-Phase-6 the sensor stays silent until each data-plane CCCD gets
