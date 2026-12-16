@@ -16,6 +16,11 @@ struct ContentView: View {
     /// top-right of any home card). nil = closed.
     @State private var detailCard: CardKind?
     @FocusState private var accountIDFocused: Bool
+    /// Bumped every `ReadingAge.tickSeconds` while the view is alive so the
+    /// reading-age label (AIF-67 item 1) ticks with the clock without a
+    /// per-second timer. Ages only change at minute granularity, so a 20 s
+    /// cadence is never visibly late.
+    @State private var ageTick = Date()
 
     var body: some View {
         ZStack {
@@ -91,6 +96,10 @@ struct ContentView: View {
             CardDetailSheet(kind: kind, glucose: model, food: model.foodLog)
         }
         .onAppear(perform: applyCardDetailTestHook)
+        .onReceive(Timer.publish(every: TimeInterval(ReadingAge.tickSeconds),
+                                 on: .main, in: .common).autoconnect()) { _ in
+            ageTick = Date()
+        }
     }
 
     /// UI-test hook: launch the app with
@@ -127,14 +136,26 @@ struct ContentView: View {
     ///
     /// The hero is presented only for data we can trust:
     ///   • a fresh reading (≤ 25 min) — whatever its source, or
-    ///   • stale data, but ONLY while the direct link is up and we hold
-    ///     direct-BLE samples (a genuinely stale reading, "Last reading 40 min
-    ///     ago"). Health-app history alone never dresses up as a reading.
+    ///   • stale data, but ONLY when we hold direct-BLE samples (a genuinely
+    ///     stale reading — the age label says how old it is, and the
+    ///     connection pill says "Reconnecting" while the link is down).
+    ///     Health-app history alone never dresses up as a reading.
     /// Otherwise the linking/listening card stands alone.
+    ///
+    /// AIF-67 item 3 (cached reading during reconnect): a previously paired
+    /// sensor that lost its BLE link now KEEPS its last known value on
+    /// screen with a conspicuous stale indication instead of collapsing to
+    /// the blocking "Listening…" card. The gate used to require
+    /// `linkActive`, so the cached card vanished exactly when the user
+    /// needed it most — on return from background. The cached path still
+    /// requires `model.samples` (direct-BLE samples only, restored from
+    /// disk at launch via `GlucoseModel.start()`), so an unpaired install
+    /// never shows a cached reading, and the age label + orange styling
+    /// never let a stale reading masquerade as live.
     private var liveReading: GlucoseSample? {
         guard let latest = model.latest else { return nil }
         if model.isFresh { return latest }
-        guard model.linkActive, !model.samples.isEmpty else { return nil }
+        guard !model.samples.isEmpty else { return nil }
         return latest
     }
 
@@ -316,18 +337,25 @@ struct ContentView: View {
     private func heroCard(_ reading: GlucoseSample) -> some View {
         let mgdl = reading.mgdl
         let color = CluecoseTheme.color(for: mgdl)
+        // Item 1: the top-left label is the reading's age, derived from the
+        // sample's own timestamp and ticking with the clock (`ageTick`).
+        // "Just now" is only ever shown for a reading younger than a minute;
+        // a stale card always says how old it is — never "Now"/"Live".
+        let ageText = ReadingAge.text(for: reading.date, now: ageTick)
+        let isStale = !model.isFresh
 
         return VStack(spacing: 14) {
             HStack {
-                Label("Now", systemImage: "scope")
+                Label(ageText, systemImage: isStale ? "clock.arrow.circlepath" : "scope")
                     .font(.footnote.weight(.medium))
-                    .foregroundStyle(.white.opacity(0.6))
+                    .foregroundStyle(isStale ? .orange : .white.opacity(0.6))
+                    .lineLimit(1)
                 Spacer()
                 connectionPill
                 HStack(spacing: 6) {
                     Circle().fill(model.isFresh ? color : .orange)
                         .frame(width: 8, height: 8)
-                    Text(model.isFresh ? "Live" : "Last reading \(model.readingAgeText ?? "")")
+                    Text(model.isFresh ? "Live" : "Stale")
                         .font(.footnote.weight(.medium))
                         .foregroundStyle(model.isFresh ? .white.opacity(0.75) : .orange)
                 }
@@ -335,6 +363,32 @@ struct ContentView: View {
                 .padding(.vertical, 5)
                 .background(.white.opacity(0.12), in: Capsule())
                 DetailArrow(label: "Open today details") { detailCard = .hero }
+            }
+
+            // Item 3: conspicuous stale indication — a banner, not just a
+            // color change. Only for a paired sensor whose cached reading is
+            // on screen while the link is down or the reading has aged out.
+            if isStale && !model.demoMode {
+                HStack(spacing: 10) {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.orange)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Last known reading — not live")
+                            .font(.footnote.weight(.bold))
+                            .foregroundStyle(.orange)
+                        Text(model.linkUp
+                             ? "The reading is older than 25 minutes. Cluecose updates it when the sensor reports a newer value."
+                             : "Reconnecting to the sensor — this is the last value it reported. Cluecose goes live again when a fresh reading arrives.")
+                            .font(.caption2)
+                            .foregroundStyle(.white.opacity(0.6))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .padding(12)
+                .background(Color.orange.opacity(0.14), in: RoundedRectangle(cornerRadius: 14))
+                .overlay(RoundedRectangle(cornerRadius: 14).stroke(Color.orange.opacity(0.4), lineWidth: 1))
             }
 
             HStack(alignment: .firstTextBaseline, spacing: 14) {

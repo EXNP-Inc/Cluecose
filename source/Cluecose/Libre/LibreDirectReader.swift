@@ -287,6 +287,16 @@ final class LibreDirectReader {
     func start() {
         cancelled = false
         clog("start(): hasSavedState=\(hasSavedState) linkActive=\(linkActive) (instrumented build live, stdout bridged)")
+        // AIF-67 item 3: hand the UI whatever samples survived the last
+        // launch IMMEDIATELY, before any BLE work. The restore in init()
+        // fills `sampleStore` but never emitted it, so after a relaunch the
+        // hero card stayed empty (or fell through to the listening card)
+        // until the first fresh frame — minutes later when the sensor is out
+        // of range. Emitting here lets the cached-reading UI show the last
+        // known value with its true age while the link comes back.
+        if !sampleStore.isEmpty {
+            emitSamples(sampleStore)
+        }
         if hasSavedState {
             reconnect()
         }
@@ -385,6 +395,15 @@ final class LibreDirectReader {
         guard let saved = state else { return }
         cancelled = false
         if linkActive || isReconnecting { return }
+        // AIF-67 item 2: `isReconnecting` is set HERE (on the caller's
+        // executor), not inside the Task below. The Task only starts running
+        // at the next scheduler hop; in that window the connection-event
+        // watcher (and a foreground `start()`) could observe a live reconnect
+        // as "nothing in flight" and fire a SECOND connectAndAuthorize. Two
+        // sessions then raced for the same peripheral: the loser's failure
+        // path tore the winner's link down (handleLinkDropped →
+        // scheduleReconnect), which is the "app returns from background,
+        // sits on Reconnecting forever" loop. One flag, one reconnect.
         isReconnecting = true
         Task { [weak self] in
             guard let self else { return }
@@ -414,6 +433,20 @@ final class LibreDirectReader {
         UserDefaults.standard.removeObject(forKey: Self.samplesKey)
         onSamples?([])
         onSensorMeta?(nil, false)
+    }
+
+    /// The samples restored from disk at init (AIF-67 item 3), oldest →
+    /// newest, ready for the cached-reading UI. Pure read of the in-memory
+    /// store — never fabricates, never touches BLE. Empty when nothing
+    /// survived (first launch, post-wipe, or no activation anchor).
+    func restoredCachedSamples() -> [GlucoseSample] {
+        storeLock.lock()
+        let snapshot = sampleStore
+        storeLock.unlock()
+        return snapshot
+            .filter { Date().timeIntervalSince($0.value.date) <= Self.window }
+            .sorted { $0.value.date < $1.value.date }
+            .map { GlucoseSample(date: $0.value.date, mgdl: Double($0.value.mg)) }
     }
 
     // MARK: Receiver-ID candidates (no account by default)

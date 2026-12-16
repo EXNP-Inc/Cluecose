@@ -90,6 +90,13 @@ final class GlucoseModel: ObservableObject {
     /// survives Forget; display-only — never consulted for pairing/identity.
     @Published var sensorHistory: [String] = SensorHistoryStore.current().serials
     @Published var linkActive: Bool = false
+    /// The raw reader link state, independent of the cached-samples gate
+    /// (AIF-67 item 3). `linkActive` is what the UI dresses readings with;
+    /// this is the unvarnished "is the BLE link up right now" bit the
+    /// reconnect banner needs: while the link is down the banner must say
+    /// "Reconnecting" even though cached samples keep the hero card on
+    /// screen.
+    @Published var linkUp: Bool = false
     @Published var pairingInProgress = false
     @Published var nfcAwaiting = false
     @Published var needsReceiverID = false
@@ -231,6 +238,7 @@ final class GlucoseModel: ObservableObject {
         }
         directReader.onLink = { [weak self] active in
             Task { @MainActor [weak self] in
+                self?.linkUp = active
                 self?.linkActive = active
                 self?.refreshDerived()
             }
@@ -321,6 +329,19 @@ final class GlucoseModel: ObservableObject {
 
     func start() {
         mirrorReader()
+        // AIF-67 item 3: show the samples persisted by the previous launch
+        // (the reader restored them in its init) before any BLE work — the
+        // cached-reading UI needs them on screen immediately, with their
+        // true ages, while the link comes back. `reader.restoredCachedSamples`
+        // is a pure read of the in-memory store; it never fabricates.
+        if !demoMode {
+            let restored = directReader.restoredCachedSamples()
+            if !restored.isEmpty && samples.isEmpty {
+                samples = restored
+                refreshDerived()
+                clog("start(): showing \(restored.count) cached sample(s) from the previous session while the link comes back")
+            }
+        }
         // In demo mode there is no sensor to talk to; skip the reader entirely
         // (it would just log a failed BLE attempt) and keep the synthetic
         // series flowing instead.
