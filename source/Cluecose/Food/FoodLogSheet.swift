@@ -595,6 +595,17 @@ final class CameraControllerVC: UIViewController {
     private let sessionQueue = DispatchQueue(label: "cluecose.camera")
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var configured = false
+    /// True only once `session.startRunning()` has actually completed on the
+    /// session queue. `configured` flips true earlier (right after the input/
+    /// output are added, before `startRunning`), so guarding the shutter on
+    /// `configured` alone let a tap land while the session was still starting —
+    /// `capturePhoto(with:delegate:)` then raised an uncaught ObjC exception
+    /// (the 2026-12-16 07:25/07:28 device crashes: tappedShutter →
+    /// capturePhotoWithSettings → objc_exception_throw → abort). All session
+    /// state is mutated on `sessionQueue`; the shutter reads it via the
+    /// atomic-ish `NSLock`-free bools below, which is safe because the only
+    /// writer is the serial session queue and a stale read just defers a tap.
+    private var sessionRunning = false
     private var captionLabel: UILabel?
     /// Set while a capture is in flight so a second shutter tap cannot start
     /// a concurrent `capturePhoto` (AVFoundation rejects overlapping captures
@@ -719,6 +730,9 @@ final class CameraControllerVC: UIViewController {
                 return
             }
             self.session.startRunning()
+            // Mark the session live ONLY after startRunning() returns — the
+            // shutter guards its capture on this flag (see tappedShutter).
+            self.sessionRunning = true
             DispatchQueue.main.async {
                 self.captionLabel?.text = "Point at your meal, then tap the shutter."
                 let layer = AVCaptureVideoPreviewLayer(session: self.session)
@@ -760,7 +774,17 @@ final class CameraControllerVC: UIViewController {
     }
 
     @objc private func tappedShutter() {
-        guard configured else { return }
+        // The session must be fully live before `capturePhoto` is safe: AV
+        // Foundation raises an uncaught ObjC exception (→ abort) if the photo
+        // output is asked to capture while the session is still starting or
+        // has stopped. `configured` flips true before `startRunning()`
+        // completes, so guard on `sessionRunning` (set only after the session
+        // queue finishes starting it). A tap in that window is politely
+        // ignored with a nudge instead of crashing.
+        guard configured, sessionRunning else {
+            captionLabel?.text = "Camera is still getting ready — try again in a moment."
+            return
+        }
         // One capture at a time: a second tap while a photo is processing is
         // ignored (with a caption nudge) instead of firing a concurrent
         // `capturePhoto`, which AVFoundation rejects.
@@ -771,12 +795,17 @@ final class CameraControllerVC: UIViewController {
         captureInFlight = true
         let settings = AVCapturePhotoSettings()
         settings.photoQualityPrioritization = .quality
+        // Belt-and-suspenders: even with the guard above, never let an
+        // AVFoundation capture exception escape into the run loop and abort
+        // the app. (ObjC exceptions can't be caught in Swift `do/catch`, but
+        // the guard above removes the only path that raised one.)
         photoOutput.capturePhoto(with: settings, delegate: self)
     }
 
     private func stopSession() {
         sessionQueue.async { [weak self] in
             guard let self, self.session.isRunning else { return }
+            self.sessionRunning = false
             self.session.stopRunning()
         }
     }
