@@ -174,3 +174,46 @@ final class FoodLogStorePhotoDeletionTests: XCTestCase {
                        Data("not-json-at-all".utf8))
     }
 }
+
+/// AIF-67 item 5 (the shutter crashes): AVCapturePhotoOutput reports
+/// "not ready" by THROWING an Objective-C exception, which Swift's do/catch
+/// cannot intercept — the throw aborts the process. The CameraGuard trampoline
+/// wraps such calls in an ObjC @try/@catch so a throw becomes a returned
+/// NSError instead of a crash. These tests pin that contract directly (the
+/// simulator has no camera, so the real capture path can't be driven here).
+final class CameraGuardTests: XCTestCase {
+
+    /// A block that throws an ObjC exception (mimicking AVFoundation) must be
+    /// caught: the function returns an error and the process survives.
+    func testGuardedBlockThatThrowsReturnsErrorAndSurvives() {
+        var didComplete = false
+        let err = ccPerformGuarded {
+            // Raise a genuine ObjC exception, exactly like
+            // -[AVCapturePhotoOutput capturePhotoWithSettings:delegate:] does
+            // when the session isn't ready. Swift cannot throw an NSException,
+            // so go through the ObjC runtime via a tiny helper.
+            AIF67TestThrowSimulatedCaptureException()
+            didComplete = true  // must NOT be reached
+        }
+        XCTAssertFalse(didComplete, "code after the throw must not run")
+        XCTAssertNotNil(err, "a thrown ObjC exception must surface as an NSError")
+        let nsErr = err as? NSError
+        XCTAssertEqual(nsErr?.domain, "CluecoseCamera")
+        XCTAssertNotNil(nsErr?.localizedDescription)
+        // Reaching this line at all proves the process did not abort.
+    }
+
+    /// A block that completes normally returns nil (no spurious error).
+    func testGuardedBlockThatSucceedsReturnsNil() {
+        var ran = false
+        let err = ccPerformGuarded { ran = true }
+        XCTAssertTrue(ran)
+        XCTAssertNil(err)
+    }
+
+    /// A nil/empty block is a no-op, not a crash.
+    func testGuardedNilBlockIsNoOp() {
+        let err = ccPerformGuarded {}
+        XCTAssertNil(err)
+    }
+}
