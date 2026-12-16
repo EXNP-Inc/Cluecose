@@ -64,7 +64,10 @@ struct GlucoseLockView: View {
                 Text(state.date, style: .time)
                     .font(.caption2.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(.white.opacity(0.5))
+                    // AIF-67 item 5: the reading time was nearly invisible on
+                    // the Lock Screen card (50% white on black). Raised to
+                    // 80% so the timestamp reads at a glance.
+                    .foregroundStyle(.white.opacity(0.8))
                 Text(state.isFresh ? "Live" : "Stale")
                     .font(.caption2.weight(.bold))
                     .padding(.horizontal, 7)
@@ -74,6 +77,13 @@ struct GlucoseLockView: View {
                     .foregroundStyle(state.isFresh ? .white.opacity(0.85) : .orange)
             }
         }
+        // AIF-67 item 5: explicit card insets. The Lock Screen presentation
+        // previously had no padding of its own, so on compact Lock Screen
+        // layouts the logo and the Stale pill could sit flush against the
+        // card edge. A fixed, symmetric inset keeps the card readable and
+        // gives the content a consistent margin regardless of system chrome.
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
     }
 }
 
@@ -147,7 +157,8 @@ struct GlucoseActivity: Widget {
                         Text(context.state.date, style: .time)
                             .font(.system(size: 12, weight: .medium))
                             .monospacedDigit()
-                            .foregroundStyle(.white.opacity(0.5))
+                            // Same brightening as the Lock Screen card (item 5).
+                            .foregroundStyle(.white.opacity(0.8))
                     }
                 }
             } compactLeading: {

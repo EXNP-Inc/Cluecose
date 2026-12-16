@@ -23,6 +23,7 @@
 
 import SwiftUI
 import PhotosUI
+import AVFoundation
 import CluecoseCore
 
 struct FoodLogSheet: View {
@@ -572,9 +573,18 @@ struct CameraCapture: UIViewControllerRepresentable {
 }
 
 /// AVCaptureSession controller: back camera, photo output, torch-capable.
-/// The session is started/stopped with the view lifecycle. If the camera
-/// is unavailable (rare on a real device; never on the simulator), a message
-/// is shown and the cancel button still works.
+/// The session is started/stopped with the view lifecycle.
+///
+/// AIF-67 item 4 (camera blank preview + shutter crash): this controller
+/// used to configure the session WITHOUT ever requesting camera
+/// authorization. On a real device the first launch therefore hit
+/// `AVCaptureDeviceInput(device:)` with `.notDetermined` permission, the
+/// input construction failed, `configured` stayed false, and the user got a
+/// black preview with a misleading "No camera on this simulator" caption and
+/// a dead shutter. The fix: request `.requestFullAccessToCamera` up front,
+/// configure only when authorized, and show a real denial path (with a
+/// "Open Settings" affordance) instead of pretending the hardware is absent.
+/// The simulator (no camera hardware) keeps its own honest message.
 final class CameraControllerVC: UIViewController {
     var onCapture: ((Data) -> Void)?
     var onCancel: (() -> Void)?
@@ -586,12 +596,16 @@ final class CameraControllerVC: UIViewController {
     private var previewLayer: AVCaptureVideoPreviewLayer?
     private var configured = false
     private var captionLabel: UILabel?
+    /// Set while a capture is in flight so a second shutter tap cannot start
+    /// a concurrent `capturePhoto` (AVFoundation rejects overlapping captures
+    /// and the rejection surfaced as the "shutter crash" in the ticket).
+    private var captureInFlight = false
 
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = .black
         configureUI()
-        configureSession()
+        requestAccessThenConfigure()
     }
 
     override func viewWillLayoutSubviews() {
@@ -640,6 +654,31 @@ final class CameraControllerVC: UIViewController {
         ])
     }
 
+    /// Ask for camera access first, then configure. Handles every state:
+    /// authorized → configure; denied/restricted → honest message + Open
+    /// Settings; notDetermined → the system prompt appears and this runs
+    /// again with the answer.
+    private func requestAccessThenConfigure() {
+        switch AVCaptureDevice.authorizationStatus(for: .video) {
+        case .authorized:
+            configureSession()
+        case .notDetermined:
+            AVCaptureDevice.requestAccess(for: .video) { [weak self] granted in
+                DispatchQueue.main.async {
+                    guard let self else { return }
+                    if granted {
+                        self.configureSession()
+                    } else {
+                        self.showPermissionDenied()
+                    }
+                }
+            }
+        default:
+            // .denied or .restricted
+            showPermissionDenied()
+        }
+    }
+
     private func configureSession() {
         sessionQueue.async { [weak self] in
             guard let self else { return }
@@ -651,7 +690,12 @@ final class CameraControllerVC: UIViewController {
                 do {
                     let input = try AVCaptureDeviceInput(device: device)
                     if self.session.canAddInput(input) { self.session.addInput(input) }
-                } catch { hasCamera = false }
+                } catch {
+                    hasCamera = false
+                    DispatchQueue.main.async {
+                        self.captionLabel?.text = "Camera could not be started (\(error.localizedDescription)). Choose from the library in the sheet instead."
+                    }
+                }
             }
             if self.session.canAddOutput(self.photoOutput) {
                 self.session.addOutput(self.photoOutput)
@@ -661,22 +705,46 @@ final class CameraControllerVC: UIViewController {
             }
             self.session.commitConfiguration()
             guard self.configured else {
-                // No camera hardware (simulator, or permission/availability
-                // issue): say so instead of a dead black screen. The library
-                // picker in the sheet still works, and so does typing.
-                DispatchQueue.main.async { [weak self] in
-                    self?.captionLabel?.text = "No camera on this simulator — take the photo on your phone, or choose from the library in the sheet."
+                // No camera hardware at all (simulator): say so instead of a
+                // dead black screen. The library picker in the sheet still
+                // works, and so does typing.
+                if device == nil {
+                    DispatchQueue.main.async {
+                        self.captionLabel?.text = "No camera available on this device — choose a photo from the library in the sheet, or type the meal."
+                    }
                 }
                 return
             }
             self.session.startRunning()
-
-            let layer = AVCaptureVideoPreviewLayer(session: self.session)
-            layer.videoGravity = .resizeAspectFill
-            layer.frame = self.view.bounds
-            self.view.layer.addSublayer(layer)
-            self.previewLayer = layer
+            DispatchQueue.main.async {
+                self.captionLabel?.text = "Point at your meal, then tap the shutter."
+                let layer = AVCaptureVideoPreviewLayer(session: self.session)
+                layer.videoGravity = .resizeAspectFill
+                layer.frame = self.view.bounds
+                self.view.layer.addSublayer(layer)
+                self.previewLayer = layer
+            }
         }
+    }
+
+    /// Denied/restricted path: explain, offer Settings, keep Cancel working.
+    private func showPermissionDenied() {
+        captionLabel?.text = "Cluecose needs camera access to take a photo. Enable it in Settings, or choose a photo from the library in the sheet."
+        let settings = UIButton(type: .system)
+        settings.setTitle("Open Settings", for: .normal)
+        settings.titleLabel?.font = .systemFont(ofSize: 15, weight: .semibold)
+        settings.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
+        settings.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(settings)
+        NSLayoutConstraint.activate([
+            settings.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            settings.bottomAnchor.constraint(equalTo: view.centerYAnchor, constant: 40),
+        ])
+    }
+
+    @objc private func openSettings() {
+        guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
+        UIApplication.shared.open(url)
     }
 
     @objc private func tappedCancel() {
@@ -686,6 +754,14 @@ final class CameraControllerVC: UIViewController {
 
     @objc private func tappedShutter() {
         guard configured else { return }
+        // One capture at a time: a second tap while a photo is processing is
+        // ignored (with a caption nudge) instead of firing a concurrent
+        // `capturePhoto`, which AVFoundation rejects.
+        guard !captureInFlight else {
+            captionLabel?.text = "One moment — saving the last photo…"
+            return
+        }
+        captureInFlight = true
         let settings = AVCapturePhotoSettings()
         settings.photoQualityPrioritization = .quality
         photoOutput.capturePhoto(with: settings, delegate: self)
@@ -703,7 +779,15 @@ extension CameraControllerVC: AVCapturePhotoCaptureDelegate {
     func photoOutput(_ output: AVCapturePhotoOutput,
                      didFinishProcessingPhoto photo: AVCapturePhoto,
                      error: Error?) {
-        guard error == nil, let data = photo.fileDataRepresentation() else { return }
+        DispatchQueue.main.async { [weak self] in
+            self?.captureInFlight = false
+        }
+        guard error == nil, let data = photo.fileDataRepresentation() else {
+            DispatchQueue.main.async { [weak self] in
+                self?.captionLabel?.text = "That photo could not be saved — try again."
+            }
+            return
+        }
         // Hand the capture to the sheet (main thread for state mutation).
         DispatchQueue.main.async { [weak self] in
             self?.onCapture?(data)

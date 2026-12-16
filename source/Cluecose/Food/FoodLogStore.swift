@@ -135,7 +135,12 @@ final class FoodLogStore {
     func delete(id: String) {
         var entries = load()
         if let index = entries.firstIndex(where: { $0.id == id }) {
-            deletePhotos(for: entries[index].id)
+            // The decoded entry is already in hand — pass its file names
+            // directly instead of `deletePhotos(for:)`, which re-decodes the
+            // whole payload via `photoFileNames(for:)` → `load()` (AIF-67
+            // item 2: the re-entrant decode cascade behind the 2026-12-15
+            // crash stack).
+            deletePhotos(forEntry: entries[index])
             entries.remove(at: index)
             save(entries)
         }
@@ -181,6 +186,21 @@ final class FoodLogStore {
     /// Delete an entry's photo files from disk (idempotent).
     func deletePhotos(for entryId: String) {
         for name in photoFileNames(for: entryId) {
+            try? FileManager.default.removeItem(at: photoURL(name))
+        }
+    }
+
+    /// Remove the stored photo files for an already-decoded entry (AIF-67
+    /// item 2). The crash report of 2026-12-15 showed the photo-cleanup path
+    /// re-`load()`ing the whole payload per photo — `delete()` →
+    /// `deletePhotos` → `photoFileNames` → `load()` — while `load()`'s
+    /// retention pruning called `deletePhotos` again, so one delete walked a
+    /// re-entrant decode cascade (the stack repeated
+    /// `load/photoFileNames/deletePhotos` five deep before faulting inside
+    /// `FoodEntry.init(from:)`). The caller already holds the decoded list;
+    /// this overload takes the file names directly and never decodes again.
+    func deletePhotos(forEntry entry: FoodEntry) {
+        for name in entry.photoFileNames {
             try? FileManager.default.removeItem(at: photoURL(name))
         }
     }

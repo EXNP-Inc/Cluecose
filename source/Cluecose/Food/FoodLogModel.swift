@@ -636,7 +636,10 @@ final class FoodLogModel: ObservableObject {
         let entries = store.all()
         guard !entries.isEmpty else { return }
         for entry in entries {
-            store.deletePhotos(for: entry.id)
+            // Entry-based overload: the decoded entry is in hand, so no
+            // per-entry re-decode via `photoFileNames(for:)` → `load()`
+            // (AIF-67 item 2).
+            store.deletePhotos(forEntry: entry)
         }
         store.persistAll([])
         clog("FOOD: start-fresh — cleared \(entries.count) meal(s)")
